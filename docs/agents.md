@@ -10,16 +10,47 @@ The server accepts HTTP POSTs and supports stateless clients, including the earl
 
 | Tool | Example arguments | Interpretation |
 | --- | --- | --- |
-| `get_source_health` | `{}` | Check import state, monitor health, first and last playback dates and counts of ambiguous records. A date range does not prove continuous coverage. |
+| `get_source_health` | `{}` | Check import state, live checks, playback dates and unresolved counts. Optional `since` and `until` narrow the gap report. |
 | `search_media` | `{"q":"Solstice","type":"movie"}` | Check release year and provider IDs. Use a returned Reel ID for the following calls. `{"filter":"quiet","years":3}` lists available titles with little evidence of recent activity. |
 | `get_viewer_summary` | `{"q":"Alex","years":3}` | Find viewers by partial name. Review timed plays, estimates, completions, repeats and requests. Use `user` for an exact match. |
-| `get_viewer_history` | `{"user":"Alex","id":"movie:tmdb:1","years":3}` | Inspect sessions and up to 12 evidence keys each. `filter` can be `completed`. |
+| `get_viewer_history` | `{"user":"Alex","id":"movie:tmdb:1","years":3}` | Inspect progress, selected languages, playback method and up to 12 evidence keys per session. See the filters below. |
 | `get_request_history` | `{"user":"Alex","id":"movie:tmdb:1"}` | Look at all requests for this title. Check for a watch between repeated requests. |
 | `get_unwatched_requests` | `{"user":"Alex","availableOnly":true}` | Find current approved or completed requests whose edition Seerr marked available with no later playback evidence. Omit `availableOnly` to include all outcomes. |
 | `evaluate_media_retention` | `{"id":"movie:tmdb:1","years":3}` | Check sessions, completions, requests and history limits. A paired Tautulli archive can extend the history for its Plex server. Check `shortHistorySources` for other copies with incomplete history. |
 | `get_unresolved_plays` | `{"limit":5}` | Review omitted Jellyfin IDs and up to eight candidate titles per item. Manual matching remains in Settings. |
+| `get_availability_history` | `{"id":"movie:tmdb:1","user":"Alex","edition":"4k"}` | Compare library and viewer visibility. For requests, pass the request date as `since` and match the edition. Optionally select a season or episode. |
+| `get_season_progress` | `{"id":"show:tvdb:2","user":"Alex","season":1}` | Check distinct completed episodes against aired, available and viewer-visible episodes. All three inputs are required. |
+| `get_media_tracks` | `{"language":"en","filter":"forced_only"}` | Inspect reported tracks per copy or episode. Use `default_differs` to check default audio. |
+| `get_playback_summary` | `{"years":1,"type":"movie"}` | Compare playback methods, progress and repeat visits. Titles are ranked by transcoded sessions. |
+| `get_storage_review` | `{"filter":"quiet","years":3}` | Rank current managed titles by reported bytes. Check retention and history coverage before suggesting human review. |
 
 For example, ask an agent “Which available films has Alex requested more than once? Was there evidence of a watch between requests? Flag missing coverage.” The agent should check source health, request history and dated playback before answering.
+
+## Interpreting the reports
+
+### Coverage and request availability
+
+Read `coverage.sync` and `coverage.live` separately on each source. A failed check or a delay longer than 1.75 times the configured interval creates a gap. `gapCount` and `gapSeconds` cover the selected window. `gaps` lists the latest 12 intervals. `failuresLifetime` includes earlier failures. Missing channels and dates before `trackingSince` have no monitoring record. Later imports may recover events during a gap. A successful import cannot prove that the upstream history is complete.
+
+Request results include `opportunity` for the requested edition and seasons, starting at the request date. `seerrFirstObserved` reflects Seerr's own availability status. `librarySeconds` measures observed server visibility and `viewerSeconds` requires a matching Jellyfin or Emby user inventory. Plex contributes only to library time. Check aliases when the requester and viewer have different usernames.
+
+Reel joins adjacent successful snapshots with matching visibility and merges overlapping intervals across copies. A single observation has zero measured duration. A null duration means there is no matching observation. An added date is a separate estimate. Resolution metadata distinguishes `standard` and `4k` copies where possible. A series span covers **any** matching episode. Query a specific episode to check its availability. Detailed results include the latest 50 spans per scope and 50 observations.
+
+### Season completion
+
+Use a positive season number and the exact viewer name. A completed episode counts once across services and rewatches. Compare `aired` from the Sonarr calendar, `available` in player libraries and `viewerVisible` in matched user inventories. For example, five completed episodes out of eight aired and six available give 62.5% aired and 83.3% available. State flags alone stay in `playedFlagOnly`.
+
+Check `viewerKnown`, `needsReview`, `excluded`, `missingFromLibrary` and `coverageWarnings` before applying a next-season rule. Unknown totals or percentages must stay unknown. Unnumbered plays, ambiguous matches, multi-episode files, conflicting calendars and unaired episodes can affect the result. Reel leaves approval decisions to the household.
+
+### Playback and tracks
+
+Filter session history by `completed`, `brief_start`, `partial`, `unknown`, `returned`, `unfinished`, `direct_play`, `direct_stream` or `transcode`. An incomplete play with a positive measured duration of up to 120 seconds is brief. A partial play with no later session for the viewer and film or numbered episode after 14 days is flagged unfinished. A later play can fall outside the query window. These categories cannot establish intent. The transcode percentage uses only sessions with a known method.
+
+File metadata and live selections answer different questions. Track inventory defaults to English and accepts a two- or three-letter `language`. Subtitle filters are `present`, `forced_only`, `not_listed`, `unknown_language` and `unscanned`. External subtitles and language tags may be incomplete. A session's `selected` languages are populated only when observed. Never infer a historical selection from a file default.
+
+### Storage
+
+The MCP storage report defaults to three years. Use `years` explicitly with REST for the same window. The `quiet` filter excludes activity, requests and played flags in the window, undated played flags and pending requests. A `source` limits the manager copies counted for size. Activity spans all copies of the title. Radarr and Sonarr totals may overlap through shared files. Reported bytes cannot predict space reclaimed.
 
 ## Separate MCP access
 
@@ -49,6 +80,11 @@ All event timestamps are Unix milliseconds in UTC. Lists return `total`, `offset
 | `/requests?filter=available_no_evidence` | Latest Seerr availability for current approved or completed requests with no subsequent watch evidence. Availability at sync time does not establish the date the person could first watch it. |
 | `/viewers?user=Alex&years=3` | Per-viewer totals after alias matching. Use `q` for a substring. Date limits select sessions and requests in the period. Request outcomes consider all subsequent activity recorded through the latest import. |
 | `/history?id=movie%3Atmdb%3A23&years=3&filter=completed` | Reconciled plays with source evidence. Omit `filter` for partial plays too. |
+| `/availability?id=movie%3Atmdb%3A23&user=Alex&edition=standard` | Visibility intervals and matching observations. Also accepts `season`, `episode`, `since`, `until` and `years`. |
+| `/season?id=show%3Atvdb%3A2&user=Alex&season=1` | Distinct episode counts, percentages and evidence exclusions. |
+| `/tracks?language=en&filter=not_listed` | Current file versions and audio or subtitle metadata. Narrow with `source`, `type`, `id` or `episode`. |
+| `/playback?years=1&user=Alex` | Session totals by method and outcome, with a paged list of titles. |
+| `/storage?years=3&filter=quiet` | Reported manager sizes and title-wide use, largest first. |
 | `/records?source=tautulli&kind=segment` | Normalised source rows. Kinds include `copy`, `episode`, `play`, `observation`, `segment`, `start`, `stop`, `state`, `change` and `request`. Use `source`, `kind` and `uid` together to look up an evidence key. Title filtering uses derived media IDs where resolved. |
 | `/unresolved` | Jellyfin starts grouped by unknown item key, with possible titles in `candidates` when a label is ambiguous. Use `/records?filter=unresolved` for individual events. |
 

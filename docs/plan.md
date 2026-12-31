@@ -1,6 +1,6 @@
 # Reel rollout
 
-## 1. Developer preview · 0.3.2
+## 1. Developer preview · 0.4.0
 
 Run one non-root Docker container with a single appdata mount. Store the configuration, agent token and SQLite database together. Keep the public listing unpublished. Import the complete accessible history from each configured service, then run overlapping updates and daily history checks.
 
@@ -9,7 +9,7 @@ The current implementation separates read-only service connectors, SQLite storag
 ### Product priorities
 
 - First verify historical matches and live capture. Keep a count of unresolved items and label-only matches. Prefer preserving uncertainty over assigning a play to the wrong remake.
-- Validate the eight read-only MCP tools against real agent questions. Reuse the same query and reconciliation code as REST. Test request history across aliases, repeat requests, missing coverage and individual viewer summaries. Keep settings, upstream credentials and media changes out of agent tools.
+- Validate the thirteen read-only MCP tools against real agent questions. Reuse the same query and reconciliation code as REST. Test request history across aliases, repeat requests, missing coverage and individual viewer summaries. Keep settings, upstream credentials and media changes out of agent tools.
 - Compare the new Viewers report with individual source histories. Confirm the distinction between known durations, estimated times and sessions with no duration.
 - Verify opt-in Emby recording with an actual server before recommending it for wider community use. Exercise a paused movie, a TV episode and a reconnect. Check completion evidence after a user-state refresh.
 - Use Jellyfin for the Friday newsletter. Leave concurrent stream analytics, geography, notifications and webhooks out of scope. Now Playing continues to show active streams.

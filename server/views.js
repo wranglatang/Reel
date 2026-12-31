@@ -1,4 +1,5 @@
 import { DAY } from './sync.js'
+import { availability, playbackSummary, seasonProgress, storageInfo, trackReport } from './insights.js'
 import { tablePage } from './table.js'
 const lower = (v) =>
   String(v || '')
@@ -18,6 +19,7 @@ const publicTitle = (m) => ({
 })
 const listed = (m) => ({
   ...publicTitle(m),
+  bytes: m.bytes,
   last: m.last,
   plays: m.plays.length,
   requests: m.requests.length,
@@ -180,6 +182,17 @@ export function detail(m, c, sources, now, years) {
       ),
   )
   if (!servers.length || incomplete.length) flags.push('short_history')
+  const coverageSources = sources.filter(
+    (s) =>
+      servers.includes(s) ||
+      (s.type === 'tautulli' && servers.some((p) => p.id === c.services.find((x) => x.id === s.id)?.plex)),
+  )
+  if (
+    coverageSources.some((s) =>
+      Object.values(s.coverage || {}).some((ch) => ch.gaps.some((g) => g.through >= since)),
+    )
+  )
+    flags.push('coverage_gaps')
   if (
     sources.some((s) => !s.archived && (s.error || !s.success || s.success < now - 2 * c.syncMinutes * 60000))
   )
@@ -211,7 +224,19 @@ export function detail(m, c, sources, now, years) {
     originCountries: m.origin || [],
     productionCountries: m.countries || [],
     language: m.language || null,
-    copies: m.copies.map(({ art, ...x }) => x),
+    copies: m.copies.map(({ art, versions, ...x }) => x),
+    storage: storageInfo(m),
+    playbackSummary: playbackSummary(sessions),
+    availability: availability(m),
+    seasons: [
+      ...new Set(
+        [...m.inventory, ...m.plays]
+          .map((x) => Number(/^S(\d+)E/.exec(x.episode)?.[1]))
+          .concat(m.copies.flatMap((x) => x.schedule?.map((e) => e.season) || []))
+          .filter((x) => x > 0),
+      ),
+    ].sort((a, b) => a - b),
+    viewers: [...new Set([...m.requests, ...m.plays, ...m.states].map((x) => x.user).filter(Boolean))].sort(),
     requests: m.requests,
     states: m.states.slice(0, 100),
     stateCount: m.states.length,
@@ -239,6 +264,7 @@ function tableRows(page, rows, data) {
       last: m.last,
       plays: m.plays.length,
       requests: m.requests.length,
+      bytes: m.bytes,
     }))
   return rows.map((x) => ({
     source: x.source,
@@ -256,8 +282,11 @@ function tableRows(page, rows, data) {
           estimated: x.estimated,
           completed: x.completed,
           percent: x.percent,
+          progress: x.progress,
+          playback: x.playback,
+          returnedAt: x.returnedAt,
         }
-      : { status: x.status, previous: x.previous, watched: x.watched }),
+      : { status: x.status, previous: x.previous, watched: x.watched, opportunity: x.opportunity }),
   }))
 }
 
@@ -305,6 +334,125 @@ export function query(path, params, data, c, status, now = Date.now(), table = f
     ? sinceYears(now, Math.max(1, safeInt(get('years'), 3, 50)))
     : safeInt(get('since'), 0, now)
   const until = safeInt(get('until'), now, now)
+  const selected = data.mediaById.get(id)
+  const paginate = (items) => ({
+    total: items.length,
+    limit,
+    offset,
+    items: items.slice(offset, offset + limit),
+  })
+  if (path === 'availability') {
+    if (!selected) return null
+    return {
+      id,
+      ...availability(
+        selected,
+        {
+          user,
+          since,
+          until,
+          edition: get('edition'),
+          episode: get('episode'),
+          seasons: get('season') ? [Number(get('season'))] : undefined,
+        },
+        true,
+      ),
+    }
+  }
+  if (path === 'season') {
+    const season = Number(get('season'))
+    if (selected?.type !== 'show' || !user || !Number.isInteger(season) || season < 1) return null
+    const r = seasonProgress(selected, get('user'), season, now)
+    r.viewerKnown =
+      [...selected.plays, ...selected.requests, ...selected.states].some(person) ||
+      r.viewerEpisodes.length > 0
+    r.coverageWarnings = detail(selected, c, status.sources, now, 3).flags
+    if (!r.viewerKnown || r.coverageWarnings.length) r.needsReview = true
+    if (!r.viewerKnown)
+      for (const field of ['aired', 'available', 'viewerVisible']) {
+        r[field].completed = null
+        r[field].percent = null
+      }
+    return r
+  }
+  if (path === 'tracks') {
+    if (id && !selected) return null
+    const items = []
+    for (const m of selected ? [selected] : data.titles) {
+      if (!matches(m)) continue
+      for (const row of trackReport(m, get('language') || 'en', get('episode'))) {
+        if (source && source !== row.source) continue
+        if (filter === 'default_differs' ? !row.defaultDiffers : filter && filter !== row.trackStatus)
+          continue
+        items.push({ id: m.id, title: m.title, ...row })
+      }
+    }
+    return {
+      ...paginate(items),
+      language: get('language') || 'en',
+      caveat:
+        'Tracks reported by each server. External subtitles or language tags can be incomplete. Defaults do not establish viewer preferences.',
+    }
+  }
+  if (path === 'storage') {
+    const items = data.titles
+      .filter(
+        (m) =>
+          matches(m) &&
+          m.bytes > 0 &&
+          (!source || m.copies.some((x) => x.source === source && x.bytes > 0 && x.available)),
+      )
+      .map((m) => {
+        const plays = m.plays.filter((p) => p.at >= since && p.at <= until)
+        const files = storageInfo(m).copies.filter((x) => !source || source === x.source)
+        return {
+          id: m.id,
+          title: m.title,
+          type: m.type,
+          year: m.year,
+          bytes: files.reduce((n, x) => n + x.bytes, 0),
+          copies: files,
+          last: m.last,
+          plays: plays.length,
+          completed: plays.filter((x) => x.completed).length,
+          requests: m.requests.filter((x) => x.at >= since && x.at <= until).length,
+          pending: m.requests.some((x) => x.current && x.status === 'Pending'),
+          playedFlags: m.states.filter((x) => x.completed && (!x.at || (x.at >= since && x.at <= until)))
+            .length,
+        }
+      })
+      .filter((x) => filter !== 'quiet' || (!x.plays && !x.playedFlags && !x.requests && !x.pending))
+      .sort((a, b) => b.bytes - a.bytes)
+    return {
+      ...paginate(items),
+      since,
+      until,
+      caveat:
+        'Inventory size per manager, not guaranteed savings. Viewing is title-wide. Check coverage and retention before human review.',
+    }
+  }
+  if (path === 'playback') {
+    const events = data.plays.filter(
+      (x) =>
+        matches(data.mediaById.get(x.media)) &&
+        person(x) &&
+        x.at >= since &&
+        x.at <= until &&
+        (!source ||
+          source === x.source ||
+          source === x.engine ||
+          x.evidence.some((e) => e.source === source)),
+    )
+    const groups = new Map()
+    for (const p of events) {
+      if (!groups.has(p.media)) groups.set(p.media, [])
+      groups.get(p.media).push(p)
+    }
+    const items = [...groups]
+      .map(([id, plays]) => ({ id, title: data.mediaById.get(id).title, ...playbackSummary(plays) }))
+      .sort((a, b) => b.modes.transcode - a.modes.transcode || b.sessions - a.sessions)
+    return { since, until, ...playbackSummary(events), ...paginate(items) }
+  }
   if (path === 'viewers') {
     const list = viewers(data, since, until, user, q)
     if (table) return { ...tablePage(path, list, params, status), since, until }
@@ -341,6 +489,12 @@ export function query(path, params, data, c, status, now = Date.now(), table = f
         (filter !== 'available_no_evidence' || availableNoEvidence(x)) &&
         (filter !== 'completed' || x.completed),
     )
+    if (path === 'history' && ['transcode', 'direct_play', 'direct_stream'].includes(filter))
+      result = result.filter((x) => x.playback === filter)
+    if (path === 'history' && ['brief_start', 'partial', 'unknown'].includes(filter))
+      result = result.filter((x) => x.progress === filter)
+    if (path === 'history' && filter === 'returned') result = result.filter((x) => x.returnedAt)
+    if (path === 'history' && filter === 'unfinished') result = result.filter((x) => x.unfinished)
     format = (rows) => rowsWithTitle(data, rows)
   } else if (path === 'records') {
     result = data.records.filter(

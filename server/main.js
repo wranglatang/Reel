@@ -12,6 +12,7 @@ import { sample } from './demo.js'
 import { settings } from './settings.js'
 import { monitor } from './monitor.js'
 import { agentHandler, toolCatalog } from './mcp.js'
+import { coverage } from './insights.js'
 import { version as release } from './version.js'
 
 process.umask(0o077)
@@ -85,7 +86,7 @@ async function refresh(full = false, services = c.services) {
     active = []
   }
 }
-function status() {
+function status(period) {
   return {
     demo,
     running,
@@ -99,13 +100,20 @@ function status() {
     audit: data.audit,
     plays: data.plays.length,
     records: data.records.length,
-    sources: c.services.map(({ id, type, name, archived }) => {
+    sources: c.services.map(({ id, type, name, archived, history, activity }) => {
       const { success, full, error, stats } = db.status(id)
       return {
         id,
         type,
         name,
         archived: !!archived,
+        historyEnabled:
+          type === 'plex'
+            ? history !== false
+            : type === 'jellyfin'
+              ? activity !== false
+              : type === 'tautulli',
+        coverage: coverage(db.checks(id), Date.now(), period?.since, period?.until),
         success,
         full,
         error: archived ? null : error,
@@ -155,7 +163,7 @@ async function poster(id, res) {
   const bytes = Buffer.from(await response.arrayBuffer())
   res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'private, max-age=21600' }).end(bytes)
 }
-const mcp = agentHandler(() => ({ data, config: c, status: status() }))
+const mcp = agentHandler(() => ({ data, config: c, status: status(), health: status }))
 async function handle(req, res, mcpOnly = false) {
   res.setHeader('X-Content-Type-Options', 'nosniff')
   res.setHeader('Cache-Control', 'no-store')

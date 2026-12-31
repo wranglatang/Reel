@@ -15,7 +15,7 @@ export async function sync(c, db, full = false, progress = () => {}) {
       const all = full || !last.full || start - last.full >= DAY
       try {
         const rows = await collect(s, db, all ? 0 : last.success - 2 * DAY)
-        db.commit(s.id, rows, start, all)
+        db.commit(s.id, rows, start, all, c.syncMinutes * 60000 || 3600000)
         console.log(s.id, 'ok', JSON.stringify(JSON.parse(db.status(s.id).stats)), 'received', rows.length)
       } catch (e) {
         const err =
@@ -34,7 +34,7 @@ export async function sync(c, db, full = false, progress = () => {}) {
             .find((line) => line.includes('file:///'))
             ?.trim() || '',
         )
-        db.fail(s.id, err)
+        db.fail(s.id, err, start, c.syncMinutes * 60000 || 3600000)
       }
       active.delete(s.id)
       progress([...active])

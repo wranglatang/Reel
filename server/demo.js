@@ -37,6 +37,15 @@ export function sample(c, db) {
     demo: i,
   }))
   for (const [i, x] of info.entries()) {
+    const versions = [
+      {
+        quality: '1080p',
+        edition: 'standard',
+        scanned: true,
+        audio: [{ language: 'en', default: true }],
+        subtitles: i % 2 ? [{ language: 'en' }] : [],
+      },
+    ]
     for (const source of ['plex', 'jellyfin', x.type === 'show' ? 'sonarr' : 'radarr']) {
       records[source].push({
         ...x,
@@ -45,8 +54,30 @@ export function sample(c, db) {
         uid: i + 1,
         local: source + ':' + i,
         available: true,
+        bytes: ['radarr', 'sonarr'].includes(source) ? (i + 1) * 4500000000 : undefined,
+        schedule:
+          source === 'sonarr'
+            ? Array.from({ length: 8 }, (_, n) => ({ season: 1, number: n + 1, air: today - 90 * DAY }))
+            : undefined,
+        versions: x.type === 'movie' ? versions : undefined,
+        editions: ['standard'],
+        audience: source === 'jellyfin' ? viewers : undefined,
         added: today - 1400 * DAY,
       })
+      if (source === 'jellyfin' && x.type === 'show') {
+        for (let n = 1; n <= 7; n++)
+          records[source].push({
+            ...x,
+            kind: 'episode',
+            uid: 'episode-' + i + '-' + n,
+            local: source + ':' + i,
+            episode: 'S01E0' + n,
+            available: true,
+            versions,
+            editions: ['standard'],
+            audience: [...viewers],
+          })
+      }
     }
   }
   for (let i = 0; i < 120; i++) {
@@ -76,6 +107,7 @@ export function sample(c, db) {
         episode: m.type === 'show' ? 'S01E0' + ((n % 8) + 1) : '',
         seconds: Math.floor(((m.type === 'show' ? 2790 : 6900) * percent) / 100),
         completed: percent === 100,
+        playback: ['direct_play', 'direct_play', 'direct_stream', 'transcode', 'unknown'][n % 5],
         percent,
       })
     }

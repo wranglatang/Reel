@@ -4,7 +4,7 @@
 
 Reel brings Plex and Jellyfin playback history, Seerr requests and your media libraries into one private dashboard on Unraid. Check whether a requester watched a film, compare standard and 4K copies, or find titles with no recent activity. Reel reads your services and never deletes media.
 
-**Developer preview · 0.3.2** · [Install from source](#run-on-unraid) · [Try the demo](#try-the-demo) · [Report an issue](https://github.com/wranglatang/Reel/issues)
+**Developer preview · 0.4.0** · [Install from source](#run-on-unraid) · [Try the demo](#try-the-demo) · [Report an issue](https://github.com/wranglatang/Reel/issues)
 
 The container image and Unraid Community Applications listing are in preparation. The source build below works today.
 
@@ -18,6 +18,11 @@ The container image and Unraid Community Applications listing are in preparation
 | Which available requests have no recorded watch? | Choose **Requests → Available · no watch**. Check the requester’s account matches and history coverage before drawing conclusions. |
 | How often was a title played in the last three years? | Open a title and check **Last 3 years**, or ask an agent using `evaluate_media_retention`. |
 | Who still watches a series? | [**Viewers**](docs/viewers.png) shows individual plays, completed watches, recorded time and requests. |
+| Has someone finished a season? | Open a series and select a viewer and season. Compare distinct completions against episodes aired, in the library and visible to that viewer. |
+| Did the requester have access? | Open the requested title to compare observed library time with viewer visibility. Reel starts measuring on the first successful import with version 0.4.0. |
+| Which copies have English subtitles? | Open a title to inspect audio defaults and subtitle languages for each copy or episode. Forced-only and unscanned tracks are marked separately. |
+| Which plays were transcoded or left unfinished? | Filter **Watch history** by playback method or progress. Check **Connections → History coverage** for gaps. |
+| Which large titles have little recent use? | Sort **Library** by size and review the activity on each title. Radarr and Sonarr report sizes. Shared files can count more than once. |
 | Can I retire Tautulli? | **Connections** compares Reel’s direct Plex observations with Tautulli session groups. Follow the [transition checks](docs/plan.md#2-moving-to-direct-playback-recording) before switching. |
 
 Reel imports the history each service still provides. It groups overlapping events and keeps the source records for review. A play can be partial, and gaps in history can leave a watch unconfirmed. [How matching works](docs/agents.md#how-the-counts-are-reconciled).
@@ -57,10 +62,10 @@ Alternatively, after creating the data folder, run `docker compose up -d --build
 
 | Service | What Reel reads |
 | --- | --- |
-| Plex and Jellyfin | Libraries, playback history and live sessions. Jellyfin also supplies per-user states and activity log entries. |
-| Tautulli | Optional historical Plex session groups, segments and durations. |
+| Plex and Jellyfin | Libraries, episodes, audio and subtitle metadata, playback history and live sessions. Jellyfin also supplies per-user inventories, playback states and activity log entries. |
+| Tautulli | Optional historical Plex session groups, segments, durations and playback methods. |
 | Seerr | Requests, requesters, availability and title metadata. Compatible Overseerr and Jellyseerr variants still need live testing. |
-| Radarr and Sonarr | Multiple movie and series libraries, availability and change history. |
+| Radarr and Sonarr | Multiple movie and series libraries, availability, reported file sizes and change history. Sonarr supplies episode air dates. |
 | Emby | Experimental library and user states with opt-in live checks. Tested with simulated responses. |
 
 ## Configuration and backups
@@ -73,7 +78,7 @@ To back up Reel, stop the container, copy its entire appdata folder, then start 
 
 Open **Agent API** to copy the Streamable HTTP endpoint at `/mcp` or the REST base URL at `/api/v1`. Both use the same bearer token. Manage it under **Settings → Access**. A token grants read access to all viewers’ history. Keep it in your client’s secret store.
 
-If the agent uses a different network, [configure a separate MCP listener](docs/agents.md#separate-mcp-access) to keep the dashboard on its original network. The [agent guide](docs/agents.md) covers all eight tools, evidence limits and sample questions. Reel sends no data to an AI provider on its own.
+If the agent uses a different network, [configure a separate MCP listener](docs/agents.md#separate-mcp-access) to keep the dashboard on its original network. The [agent guide](docs/agents.md) covers all thirteen tools, evidence limits and sample questions. Reel sends no data to an AI provider on its own.
 
 ## Try the demo
 

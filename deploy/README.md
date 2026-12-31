@@ -1,6 +1,6 @@
 # Reel for Unraid Community Applications
 
-**Submission candidate for 0.3.2.** The registry image and listing are pending. For now, use the [source installation](../README.md#run-on-unraid). The XML points at the planned public image.
+**Submission candidate for 0.4.0.** The registry image and listing are pending. For now, use the [source installation](../README.md#run-on-unraid). The XML points at the planned public image.
 
 ## Listing details
 
@@ -26,14 +26,14 @@ Pushes to main, pull requests and the weekly schedule run Node 24 and 26 tests, 
 ## Release checklist
 
 1. Review the [preview acceptance checks](../docs/plan.md#3-acceptance-checks), including an upgrade and restore on separate appdata. Verify the images contain fictional data. Confirm the [GitHub checks](https://github.com/wranglatang/Reel/actions) have passed for the release commit.
-2. When ready to publish, create a Git tag matching the package version, such as `v0.3.2`, at the tip of `main`. Run **Actions → Publish container → Run workflow** on `main` with that tag. The manual workflow checks the tag, builds and tests the x86-64 image, scans it and pushes the version and `latest` to GHCR.
+2. When ready to publish, create a Git tag matching the package version, such as `v0.4.0`, at the tip of `main`. Run **Actions → Publish container → Run workflow** on `main` with that tag. The manual workflow checks the tag, builds and tests the x86-64 image, scans it and pushes the version and `latest` to GHCR.
 3. For the first release, check that the GHCR package is public. Pull both tags without credentials from a clean test host. Confirm that the version and `latest` have the same image ID.
 
    ```sh
    docker_config=$(mktemp -d)
-   docker --config "$docker_config" pull ghcr.io/wranglatang/reel:0.3.2
+   docker --config "$docker_config" pull ghcr.io/wranglatang/reel:0.4.0
    docker --config "$docker_config" pull ghcr.io/wranglatang/reel:latest
-   test "$(docker image inspect -f '{{.Id}}' ghcr.io/wranglatang/reel:0.3.2)" = \
+   test "$(docker image inspect -f '{{.Id}}' ghcr.io/wranglatang/reel:0.4.0)" = \
      "$(docker image inspect -f '{{.Id}}' ghcr.io/wranglatang/reel:latest)"
    ```
 

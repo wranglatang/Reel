@@ -43,6 +43,16 @@ Open [**Viewers**](viewers.png) to see people with plays or requests in a date r
 
 **Requests → Available · no watch** shows current approved or completed requests where Seerr reports the requested edition available and Reel has no subsequent watch evidence for the requester. Check availability, aliases and coverage before drawing conclusions.
 
+## Upgrading to 0.4.0
+
+Keep the existing appdata folder, settings and agent token. The first import collects episode and track information, so allow extra time for a large library. Plex metadata and Sonarr calendars are cached between full imports. **Connections → Full import** refreshes those caches and reads older Tautulli delivery information if that connection is active. An archived Tautulli source stays offline.
+
+Reel begins recording successful visibility snapshots and coverage checks on upgrade. The first observation adds no elapsed time. Subsequent consecutive imports build the timeline. Configure viewer aliases so that a Seerr requester can be linked to their Jellyfin or Emby account. Plex contributes library visibility only. An earlier file creation date is an estimate.
+
+Open a series to compare **Season progress** for a viewer against aired episodes, copies in the library and episodes visible in their account. Configure Sonarr for air dates. Rewatches count once per episode. Review any missing episodes and coverage warnings before applying a next-season rule.
+
+The track panel checks English by default. A language listed on a file can differ from what a viewer selected. Reel records selections only when the live server supplies them. **Watch history** distinguishes brief starts of up to two minutes from partial plays and flags partial plays with no subsequent session after 14 days. These are review filters. A gap in monitoring can hide a return.
+
 ## Moving on from Tautulli
 
 Reel checks Plex and Jellyfin directly for active video sessions. **Overview** shows Now Playing while a stream is active. **Connections** reports check health and compares direct Plex capture with the paired Tautulli history. See the [transition plan](plan.md) before switching over.
