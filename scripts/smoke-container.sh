@@ -3,6 +3,9 @@
 set -eu
 image=${1:-reel:local}
 volume=$(docker volume create)
+# A fresh empty mount must retain its Unraid ownership when the app starts.
+# Otherwise Docker copies the image's /config metadata into the empty volume.
+mount="type=volume,source=$volume,target=/config,volume-nocopy"
 name=''
 cleanup() {
   if [ -n "$name" ]; then docker rm -f "$name" >/dev/null || true; fi
@@ -10,15 +13,18 @@ cleanup() {
 }
 trap cleanup EXIT
 docker run --rm --network none --user 0:0 --cap-drop=ALL --cap-add=CHOWN --read-only \
-  -v "$volume:/config" --entrypoint chown "$image" 99:100 /config
+  --mount "$mount" --entrypoint chown "$image" 99:100 /config
 start_reel() {
   name=$(docker run -d --network none --user=99:100 --read-only --cap-drop=ALL \
     --security-opt=no-new-privileges:true --tmpfs=/tmp:rw,noexec,nosuid,size=64m \
-    -v "$volume:/config" "$image")
+    --mount "$mount" "$image")
   attempt=0
   until docker exec "$name" node -e "fetch('http://127.0.0.1:8796/health').then(r=>process.exit(r.ok?0:1))" 2>/dev/null; do
     attempt=$((attempt+1))
-    if [ "$attempt" -ge 20 ]; then docker logs "$name"; exit 1; fi
+    if [ "$attempt" -ge 20 ] || [ "$(docker inspect -f '{{.State.Running}}' "$name")" != true ]; then
+      docker logs "$name"
+      exit 1
+    fi
     sleep 1
   done
 }

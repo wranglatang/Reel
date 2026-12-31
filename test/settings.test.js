@@ -121,8 +121,9 @@ test('settings require one-time setup, accepted origin and session. Changes surv
       },
       body: JSON.stringify(body),
     })
-    cookie = response.headers.get('set-cookie')?.split(';')[0] || cookie
-    return { status: response.status, result: await response.json() }
+    const setCookie = response.headers.get('set-cookie')
+    cookie = setCookie?.split(';')[0] || cookie
+    return { status: response.status, result: await response.json(), setCookie }
   }
   const code = readFileSync(join(dir, 'admin-setup.txt'), 'utf8').trim()
   const password = 'Sample long secret'
@@ -130,7 +131,10 @@ test('settings require one-time setup, accepted origin and session. Changes surv
   assert.equal((await send('/save', {})).status, 401)
   assert.equal((await send('/login', { code, password }, 'http://other')).status, 403)
   assert.equal((await send('/login', { code: 'incorrect', password })).status, 401)
-  const { form } = (await send('/login', { code, password })).result
+  const login = await send('/login', { code, password })
+  const { form } = login.result
+  assert.match(login.setCookie, /^reel_admin=[a-f0-9]{64}; Path=\/ui\/settings; HttpOnly; SameSite=Strict$/)
+  const firstSession = cookie
   assert.ok(form.revision)
   assert.equal(existsSync(join(dir, 'admin-setup.txt')), false)
   assert.equal(readFileSync(join(dir, 'admin.json'), 'utf8').includes(password), false)
@@ -149,7 +153,14 @@ test('settings require one-time setup, accepted origin and session. Changes surv
   assert.equal((await send('/test', test)).status, 400)
   writeFileSync(file, JSON.stringify({ ...example, syncMinutes: 120 }))
   assert.equal((await send('/save', changed.result.form)).status, 409)
-  assert.equal((await send('/logout', {})).status, 200)
+  const logout = await send('/logout', {})
+  assert.equal(logout.status, 200)
+  assert.match(logout.setCookie, /Max-Age=0/)
+  cookie = firstSession
+  assert.deepEqual((await send('')).result, { setup: false })
   assert.equal((await send('/login', { code, password: 'not correct' })).status, 401)
-  assert.ok((await send('/login', { password })).result.form)
+  const nextLogin = await send('/login', { password }, base.replace('http:', 'https:'))
+  assert.ok(nextLogin.result.form)
+  assert.match(nextLogin.setCookie, /; Secure$/)
+  assert.notEqual(cookie, firstSession)
 })

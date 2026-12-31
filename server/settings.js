@@ -1,10 +1,11 @@
-import { randomBytes, timingSafeEqual, scryptSync } from 'node:crypto'
+import { createHash, randomBytes, timingSafeEqual, scryptSync } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync, renameSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { runtimeConfig } from './storage.js'
 import { client, ServiceError } from './connectors.js'
 
 const secret = () => randomBytes(32).toString('hex')
+const sessionKey = (id) => createHash('sha256').update(id).digest('hex')
 function check(condition, message, status = 400) {
   if (!condition) throw Object.assign(new Error(message), { status })
 }
@@ -229,7 +230,8 @@ export function settings(dir, initial, apply) {
   }
   return async (path, req, res, json) => {
     try {
-      const session = req.headers.cookie?.match(/(?:^|;\s*)reel_admin=([a-f0-9]{64})(?:;|$)/)?.[1]
+      const value = req.headers.cookie?.match(/(?:^|;\s*)reel_admin=([a-f0-9]{64})(?:;|$)/)?.[1]
+      const session = value && sessionKey(value)
       const signedIn = sessions.get(session) > Date.now()
       if (path === '/ui/settings' && req.method === 'GET') {
         return json(200, signedIn ? { form: redacted(raw, revision) } : { setup: !existsSync(admin) })
@@ -244,21 +246,21 @@ export function settings(dir, initial, apply) {
         403,
       )
       const data = await body(req)
-      const cookie = (id, age) =>
+      // Use a session cookie. Only the server tracks the eight-hour lifetime.
+      const cookie = (id) =>
         res.setHeader(
           'Set-Cookie',
           'reel_admin=' +
             id +
-            '; Path=/ui/settings; Max-Age=' +
-            age +
-            '; HttpOnly; SameSite=Strict' +
+            '; Path=/ui/settings; HttpOnly; SameSite=Strict' +
+            (id ? '' : '; Max-Age=0') +
             (req.headers.origin.startsWith('https:') ? '; Secure' : ''),
         )
       const login = () => {
-        const id = secret()
+        const id = randomBytes(32).toString('hex')
         for (const [k, t] of sessions) if (t <= Date.now()) sessions.delete(k)
-        sessions.set(id, Date.now() + 8 * 3600000)
-        cookie(id, 8 * 3600)
+        sessions.set(sessionKey(id), Date.now() + 8 * 3600000)
+        cookie(id)
         return json(200, { form: redacted(raw, revision) })
       }
       if (path === '/ui/settings/login') {
@@ -288,7 +290,7 @@ export function settings(dir, initial, apply) {
       check(signedIn && sessions.get(session) > Date.now(), 'Unlock settings again.', 401)
       if (path === '/ui/settings/logout') {
         sessions.delete(session)
-        cookie('', 0)
+        cookie('')
         return json(200, { setup: false })
       }
       if (path === '/ui/settings/password') {
