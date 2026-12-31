@@ -32,9 +32,12 @@ start_reel
 docker exec -i "$name" node --input-type=module - <<'JS'
 import {storage,configuration} from './server/storage.js'
 import assert from 'node:assert/strict'
-import {statSync,readFileSync,writeFileSync} from 'node:fs'
+import {existsSync,statSync,readFileSync,writeFileSync} from 'node:fs'
 assert.equal(process.getuid(),99)
 assert.equal(process.getgid(),100)
+for(const tool of ['npm','npx','corepack','yarn','yarnpkg']) {
+  assert.equal(existsSync('/usr/local/bin/'+tool),false)
+}
 for(const file of ['config.json','admin-setup.txt','reel.sqlite']) {
   assert.equal(statSync('/config/'+file).mode & 0o077,0)
 }

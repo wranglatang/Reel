@@ -1,4 +1,6 @@
 FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS base
+RUN apk upgrade --no-cache
+
 FROM base AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
@@ -15,6 +17,9 @@ FROM base
 LABEL org.opencontainers.image.source="https://github.com/wranglatang/Reel" \
       org.opencontainers.image.licenses="MIT" \
       org.opencontainers.image.description="Media libraries, requests and playback history for Unraid"
+# Keep the runtime independent of npm, npx, Corepack and Yarn.
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack /opt/yarn-v* \
+    && rm -f /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg
 WORKDIR /app
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/node_modules ./node_modules
