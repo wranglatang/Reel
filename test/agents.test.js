@@ -24,9 +24,11 @@ const services = ['plex', 'jellyfin', 'seerr', 'tautulli'].map((id) => ({
   monitor: false,
   ...(id === 'tautulli' ? { plex: 'plex' } : {}),
 }))
-function seed(dir, port) {
+function seed(dir, port, mcpPort) {
   const cfg = {
     port,
+    mcpPort,
+    allowedHosts: ['127.0.0.1'],
     homeCountry: 'AU',
     syncMinutes: 60,
     services,
@@ -88,14 +90,16 @@ function seed(dir, port) {
   db.close()
 }
 
-async function application(t) {
+async function application(t, separateMcp = false) {
   const dir = mkdtempSync(join(tmpdir(), 'reel-agent-'))
-  const sock = createServer()
-  sock.listen(0, '127.0.0.1')
-  await once(sock, 'listening')
-  const { port } = sock.address()
-  await new Promise((resolve) => sock.close(resolve))
-  seed(dir, port)
+  const sockets = separateMcp ? [createServer(), createServer()] : [createServer()]
+  for (const sock of sockets) {
+    sock.listen(0, '127.0.0.1')
+    await once(sock, 'listening')
+  }
+  const [port, mcpPort] = sockets.map((sock) => sock.address().port)
+  await Promise.all(sockets.map((sock) => new Promise((done) => sock.close(done))))
+  seed(dir, port, mcpPort)
   mkdirSync(join(dir, 'dist'))
   writeFileSync(join(dir, 'dist/index.html'), 'demo')
   const child = spawn(process.execPath, [resolve('server/main.js'), '--data=' + dir], {
@@ -117,7 +121,7 @@ async function application(t) {
     }),
   ])
   const base = 'http://127.0.0.1:' + port
-  return { dir, base }
+  return { dir, base, mcpBase: 'http://127.0.0.1:' + (mcpPort ?? port) }
 }
 const headers = { Authorization: 'Bearer ' + token }
 const jsonHeaders = {
@@ -125,6 +129,25 @@ const jsonHeaders = {
   'Content-Type': 'application/json',
   Accept: 'application/json, text/event-stream',
 }
+test('the optional MCP port serves authenticated tools only', { timeout: 20000 }, async (t) => {
+  const { base, mcpBase } = await application(t, true)
+  assert.notEqual(base, mcpBase)
+  assert.equal((await fetch(base + '/')).status, 200)
+  for (const path of ['/', '/ui/settings', '/ui/status', '/api/v1/status', '/health']) {
+    assert.equal((await fetch(mcpBase + path, { headers })).status, 404)
+  }
+  assert.equal((await fetch(mcpBase + '/ui/sync', { method: 'POST', headers: { 'X-Reel': 'sync' } })).status, 404)
+  const url = new URL(mcpBase + '/mcp')
+  assert.equal((await fetch(url, { method: 'POST' })).status, 401)
+  assert.equal((await fetch(url, { headers })).status, 405)
+  assert.equal((await fetch(url, { method: 'POST', headers: { ...headers, Origin: base } })).status, 403)
+  const client = new Client({ name: 'reel-mcp-only', version: '1' })
+  await client.connect(new StreamableHTTPClientTransport(url, { requestInit: { headers } }))
+  t.after(() => client.close())
+  assert.equal((await client.listTools()).tools.length, 8)
+  const result = await client.callTool({ name: 'get_source_health', arguments: {} })
+  assert.equal(result.structuredContent.plays, 2)
+})
 test(
   'MCP and REST expose the same reconciled evidence through the running HTTP app',
   { timeout: 20000 },

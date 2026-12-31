@@ -31,6 +31,11 @@ export function runtimeConfig(raw) {
   if (!Number.isInteger(c.pollSeconds) || c.pollSeconds < 10 || c.pollSeconds > 120)
     throw Error('Choose a polling interval between 10 and 120 seconds')
   if (
+    c.mcpPort != null &&
+    (!Number.isInteger(c.mcpPort) || c.mcpPort < 1024 || c.mcpPort > 65535 || c.mcpPort === c.port)
+  )
+    throw Error('Choose an mcpPort between 1024 and 65535 that differs from the dashboard port')
+  if (
     !Number.isInteger(c.port) ||
     c.port < 1024 ||
     c.port > 65535 ||

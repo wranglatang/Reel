@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CommunityApplications>
-  <Profile>Unraid applications maintained by wranglatang. Reel combines media library, request and viewing history for private use.</Profile>
+  <Profile>wranglatang maintains Reel for Unraid. Reel brings playback history, requests and media libraries together on your server. See the project README for setup instructions and use GitHub Issues for support.</Profile>
   <Icon>https://raw.githubusercontent.com/wranglatang/Reel/main/public/reel.png</Icon>
   <WebPage>https://github.com/wranglatang/Reel</WebPage>
   <Forum>https://github.com/wranglatang/Reel/issues</Forum>

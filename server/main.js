@@ -156,7 +156,7 @@ async function poster(id, res) {
   res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'private, max-age=21600' }).end(bytes)
 }
 const mcp = agentHandler(() => ({ data, config: c, status: status() }))
-const server = createServer(async (req, res) => {
+async function handle(req, res, mcpOnly = false) {
   res.setHeader('X-Content-Type-Options', 'nosniff')
   res.setHeader('Cache-Control', 'no-store')
   res.setHeader('Referrer-Policy', 'no-referrer')
@@ -168,6 +168,8 @@ const server = createServer(async (req, res) => {
     res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' }).end(JSON.stringify(obj))
   try {
     const { pathname, searchParams } = new URL(req.url, 'http://localhost')
+    // Restrict the listener before routing, regardless of the Host header.
+    if (mcpOnly && pathname !== '/mcp') return json(404, { error: 'Not found' })
     if (pathname === '/health') return json(200, { ok: true })
     if (c.allowedHosts?.length && !c.allowedHosts.includes(req.headers.host?.split(':')[0]))
       return json(403, { error: 'Invalid host' })
@@ -241,22 +243,29 @@ const server = createServer(async (req, res) => {
     if (!res.headersSent) return json(e.code === 'ENOENT' ? 404 : 500, { error: 'Request failed' })
     res.end()
   }
-})
+}
 function due() {
   return c.services.some(
     (s) => !s.archived && Date.now() - (db.status(s.id).success || 0) >= c.syncMinutes * 60000,
   )
 }
 await stat(join(dist, 'index.html'))
-server.listen(c.port, demo || !process.argv.includes('--container') ? '127.0.0.1' : '0.0.0.0', () => {
+const bind = demo || !process.argv.includes('--container') ? '127.0.0.1' : '0.0.0.0'
+const server = createServer(handle)
+const listeners = [server]
+if (!demo && c.mcpPort != null) {
+  const mcpServer = createServer((req, res) => handle(req, res, true))
+  mcpServer.listen(c.mcpPort, bind)
+  listeners.push(mcpServer)
+}
+server.listen(c.port, bind, () => {
   console.log('Reel listening on port ' + c.port + (demo ? ' (demo)' : ''))
   if (!demo && due()) void refresh()
 })
 if (!demo) schedule()
-for (const sig of ['SIGTERM', 'SIGINT'])
-  process.on(sig, () =>
-    server.close(() => {
-      db.close()
-      process.exit()
-    }),
-  )
+async function shutdown() {
+  await Promise.all(listeners.map((listener) => new Promise((done) => listener.close(done))))
+  db.close()
+  process.exit()
+}
+for (const sig of ['SIGTERM', 'SIGINT']) process.once(sig, shutdown)

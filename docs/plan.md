@@ -1,6 +1,6 @@
 # Reel rollout
 
-## 1. Developer preview · 0.3.1
+## 1. Developer preview · 0.3.2
 
 Run one non-root Docker container with a single appdata mount. Store the configuration, agent token and SQLite database together. Keep the public listing unpublished. Import the complete accessible history from each configured service, then run overlapping updates and daily history checks.
 
@@ -37,7 +37,7 @@ Reel runs two loops in the same container. The live recorder checks Plex and Jel
 
 The draft [template](../deploy/reel.xml) and [profile](../ca_profile.xml) reference the [Reel repository](https://github.com/wranglatang/Reel). The GHCR package is planned. Pushing source code does not publish an image or submit the listing.
 
-1. Confirm the licence, support URL and image tags. Publish only reviewed source and fictional demo images. Exclude config, appdata, server-specific templates and personal screenshots.
+1. Keep the [MIT licence](../LICENSE), GitHub Issues support link and image tags consistent with the [release checklist](../deploy/README.md). Publish only reviewed source and fictional demo images. Exclude config, appdata, server-specific templates and personal screenshots.
 2. Run unit, browser, container, restart, backup and restore checks. Review dependencies, scan for secrets and scan the final image. Test a clean Unraid installation with the planned appdata identity.
 3. After approval, publish a tagged linux/amd64 image and verify anonymous pulls. Check the image, README, support and icon URLs in the XML. Test upgrade and rollback with a copy of the database.
 4. Follow the [Community Applications XML guidance](https://ca.unraid.net/submit/help/repository-xml) and [submission flow](https://ca.unraid.net/submit). Run Validate and Scan, resolve feedback, and verify listing visibility and installation before announcing availability.

@@ -29,16 +29,24 @@ const example = {
 }
 
 test('editing preserves stored keys and hidden host bindings, and never returns their values', () => {
-  const form = redacted(example, 'revision')
+  const original = { ...example, mcpPort: 8797 }
+  const form = redacted(original, 'revision')
+  assert.ok(!Object.hasOwn(form, 'mcpPort'))
   const data = JSON.stringify(form)
   for (const sensitive of ['original', 'secret-key', 'old-bearer', 'localhost'])
     assert.equal(data.includes(sensitive), false)
   form.services[0].name = 'Movies'
-  const { next, config } = mergeConfig(example, form)
+  const { next, config } = mergeConfig(original, { ...form, mcpPort: 7777 })
+  assert.equal(config.mcpPort, 8797)
   assert.equal(next.services[0].apiKey, 'original')
   assert.equal(config.services.length, 1)
   assert.equal(next.services[1].apiKey, 'secret-key')
   assert.deepEqual(next.allowedHosts, ['localhost'])
+})
+test('the MCP port is optional and must be distinct from the dashboard port', () => {
+  assert.equal(runtimeConfig(example).mcpPort, undefined)
+  for (const mcpPort of [0, 1023, 65536, 8796, '8797', 8797.5])
+    assert.throws(() => runtimeConfig({ ...example, mcpPort }), /mcpPort/)
 })
 test('legacy home country is ignored and removed when saving settings', () => {
   const old = { ...example, homeCountry: 'obsolete' }

@@ -21,6 +21,16 @@ The server accepts HTTP POSTs and supports stateless clients, including the earl
 
 For example, ask an agent “Which available films has Alex requested more than once? Was there evidence of a watch between requests? Flag missing coverage.” The agent should check source health, request history and dated playback before answering.
 
+## Separate MCP access
+
+When an agent uses a different network from the dashboard, Reel can serve just `/mcp` on a second port. The original listener keeps its dashboard, REST and MCP routes. Both MCP endpoints use the same token and read-only tools. The second port returns 404 for the dashboard, settings, REST and health routes.
+
+1. In `config.json`, set `"mcpPort": 8797` alongside `"port": 8796`. Choose different internal ports between 1024 and 65535. If you use `allowedHosts`, include the address the agent will call, without its port.
+2. Publish the second port on the intended private interface only. For example, add `--publish=192.168.1.10:8796:8797` to Docker or Unraid Extra Parameters, substituting your server's address. Keep the primary port bound to its existing trusted interface. Recreate the container with the same appdata mount.
+3. Connect using Streamable HTTP at `http://192.168.1.10:8796/mcp` in this example. HTTP does not encrypt tokens or viewing history. Use an encrypted private network or an HTTPS proxy for transport protection.
+
+An unauthenticated POST to `/mcp` should return HTTP 401. A refused TCP connection occurs before token validation. Check the host address and published port first. In an agent container, `localhost` usually refers to that container.
+
 ## REST API
 
 Base URL is the dashboard origin followed by `/api/v1`. Use GET with the `Authorization: Bearer <agentToken>` header. The token lives in the private config file. Settings → Access generates a new token and displays it once. Use a secret store on the agent host. Do not include tokens in a URL, chat or source control. The API does not provide shell, SQL, delete or sync operations.
