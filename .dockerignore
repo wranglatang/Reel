@@ -1,0 +1,11 @@
+**
+!package.json
+!package-lock.json
+!index.html
+!server/
+!server/*.js
+!src/
+!src/*
+!public/
+!public/*
+!config.example.json

@@ -1,0 +1,17 @@
+services:
+  reel:
+    build: .
+    image: reel:local
+    container_name: reel
+    user: "99:100"
+    ports:
+      - "8796:8796"
+    volumes:
+      - /mnt/user/appdata/reel:/config
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped

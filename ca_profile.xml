@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CommunityApplications>
+  <Profile>Unraid applications maintained by wranglatang. Reel combines media library, request and viewing history for private use.</Profile>
+  <Icon>https://raw.githubusercontent.com/wranglatang/Reel/main/public/reel.png</Icon>
+  <WebPage>https://github.com/wranglatang/Reel</WebPage>
+  <Forum>https://github.com/wranglatang/Reel/issues</Forum>
+</CommunityApplications>

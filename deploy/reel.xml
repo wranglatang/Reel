@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Container version="2">
+  <Name>reel</Name>
+  <Repository>ghcr.io/wranglatang/reel:latest</Repository>
+  <Registry>https://ghcr.io/wranglatang/reel</Registry>
+  <Network>bridge</Network>
+  <Shell>sh</Shell>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/wranglatang/Reel/issues</Support>
+  <Project>https://github.com/wranglatang/Reel</Project>
+  <ReadMe>https://github.com/wranglatang/Reel/blob/main/README.md</ReadMe>
+  <Overview>Explore media activity, library copies and requests across Plex, Tautulli, Jellyfin, Emby, Seerr, Radarr and Sonarr. Reel retains source evidence and groups overlapping playback events. Includes viewer summaries and read-only MCP and REST access for agents. Use the one-time code from admin-setup.txt in appdata to unlock Settings and choose a password. Add services through the dashboard. Reel saves changes to config.json. Protect the directory and backups as they contain API keys and private viewing data. The dashboard is open by default. Use a trusted private network or an authenticated proxy.</Overview>
+  <Category>MediaApp:Video Tools:Utilities</Category>
+  <ExtraSearchTerms>media history analytics MCP Plex Tautulli Jellyfin Emby Sonarr Radarr Seerr</ExtraSearchTerms>
+  <WebUI>http://[IP]:[PORT:8796]/</WebUI>
+  <TemplateURL>https://raw.githubusercontent.com/wranglatang/Reel/main/deploy/reel.xml</TemplateURL>
+  <Icon>https://raw.githubusercontent.com/wranglatang/Reel/main/public/reel.png</Icon>
+  <ExtraParams>--user=99:100 --read-only --tmpfs=/tmp:rw,noexec,nosuid,size=64m --cap-drop=ALL --security-opt=no-new-privileges:true</ExtraParams>
+  <Requires>A persistent, writable appdata directory for UID 99 and GID 100, private network access to your media servers and the API credentials for the services you enable.</Requires>
+  <Config Name="Dashboard and API" Target="8796" Default="8796" Mode="tcp" Description="Private HTTP port. Restrict access to trusted users." Type="Port" Display="always" Required="true" Mask="false"></Config>
+  <Config Name="Configuration and database" Target="/config" Default="/mnt/user/appdata/reel" Mode="rw" Description="Reel creates config.json and reel.sqlite in this directory." Type="Path" Display="always" Required="true" Mask="false"></Config>
+</Container>

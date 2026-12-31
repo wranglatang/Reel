@@ -1,0 +1,21 @@
+{
+  "port": 8796,
+  "syncMinutes": 60,
+  "pollSeconds": 20,
+  "agentToken": "",
+  "dashboardPassword": "",
+  "aliases": {},
+  "itemMatches": {},
+  "services": [
+    {"id": "plex", "type": "plex", "name": "Plex", "url": "http://media:32400", "apiKey": "", "enabled": false},
+    {"id": "tautulli", "type": "tautulli", "name": "Tautulli", "plex": "plex", "url": "http://media:8181", "apiKey": "", "enabled": false},
+    {"id": "jellyfin", "type": "jellyfin", "name": "Jellyfin", "url": "http://media:8096", "apiKey": "", "enabled": false},
+    {"id": "emby", "type": "emby", "name": "Emby", "url": "http://media:8097/emby", "apiKey": "", "enabled": false},
+    {"id": "seerr", "type": "seerr", "name": "Seerr", "url": "http://media:5055", "apiKey": "", "enabled": false},
+    {"id": "radarr", "type": "radarr", "name": "Radarr", "url": "http://media:7878", "apiKey": "", "enabled": false},
+    {"id": "radarr-4k", "type": "radarr", "name": "Radarr 4K", "url": "http://media:8878", "apiKey": "", "enabled": false},
+    {"id": "radarr-kids", "type": "radarr", "name": "Radarr Kids", "url": "http://media:9878", "apiKey": "", "enabled": false},
+    {"id": "sonarr", "type": "sonarr", "name": "Sonarr", "url": "http://media:8989", "apiKey": "", "enabled": false},
+    {"id": "sonarr-kids", "type": "sonarr", "name": "Sonarr Kids", "url": "http://media:8991", "apiKey": "", "enabled": false}
+  ]
+}
