@@ -4,9 +4,9 @@
 
 Reel brings Plex and Jellyfin playback history, Seerr requests and your media libraries into one private dashboard on Unraid. Check whether a requester watched a film, compare standard and 4K copies, or find titles with no recent activity. Reel reads your services and never deletes media.
 
-**Developer preview · 0.4.0** · [Install from source](#run-on-unraid) · [Try the demo](#try-the-demo) · [Report an issue](https://github.com/wranglatang/Reel/issues)
+**Public beta · 0.4.0** · [Install on Unraid](#run-on-unraid) · [Try the demo](#try-the-demo) · [Report an issue](https://github.com/wranglatang/Reel/issues)
 
-The container image and Unraid Community Applications listing are in preparation. The source build below works today.
+The [x86-64 Docker image](https://github.com/wranglatang/Reel/pkgs/container/reel) is public. If Reel is missing from your Apps search, [install the published image directly](#install-the-published-image) without a registry account.
 
 ![Reel overview with fictional sample data](docs/overview.png)
 
@@ -18,7 +18,7 @@ The container image and Unraid Community Applications listing are in preparation
 | Which available requests have no recorded watch? | Choose **Requests → Available · no watch**. Check the requester’s account matches and history coverage before drawing conclusions. |
 | How often was a title played in the last three years? | Open a title and check **Last 3 years**, or ask an agent using `evaluate_media_retention`. |
 | Who still watches a series? | [**Viewers**](docs/viewers.png) shows individual plays, completed watches, recorded time and requests. |
-| Has someone finished a season? | Open a series and select a viewer and season. Compare distinct completions against episodes aired, in the library and visible to that viewer. |
+| Has someone finished a season? | Open a series and select a viewer and season. [Season progress](docs/season.png) compares distinct completions against episodes aired, in the library and visible to that viewer. |
 | Did the requester have access? | Open the requested title to compare observed library time with viewer visibility. Reel starts measuring on the first successful import with version 0.4.0. |
 | Which copies have English subtitles? | Open a title to inspect audio defaults and subtitle languages for each copy or episode. Forced-only and unscanned tracks are marked separately. |
 | Which plays were transcoded or left unfinished? | Filter **Watch history** by playback method or progress. Check **Connections → History coverage** for gaps. |
@@ -31,13 +31,23 @@ Reel imports the history each service still provides. It groups overlapping even
 
 Use a private network. **The dashboard is open by default**, including viewer names and history once imported. Settings has a separate administrator password. Restrict access before adding services and use HTTPS or an encrypted private network to protect credentials.
 
-### Build and start
+### Community Applications
 
-Copy the [source](https://github.com/wranglatang/Reel/archive/refs/heads/main.zip) to a build directory on your server and open a terminal there. For a fresh installation, create the appdata folder once. If you already have a Reel installation, [back it up](docs/configuration.md#operations-and-privacy) and preserve its existing mount.
+Once [Reel appears in the catalogue](https://ca.unraid.net/apps?category=all&q=reel), open **Apps** in Unraid, search for **reel** and choose the beta from **wranglatang**. Check that the image is `ghcr.io/wranglatang/reel:latest` before installing.
+
+1. Keep **Dashboard and API** on TCP 8796 or choose another free host port. The template publishes the port on the server's interfaces. Limit access to trusted devices.
+2. Keep **Configuration and database** at `/mnt/user/appdata/reel` or choose a private folder writable by UID 99 and GID 100. A fresh install needs an empty directory. Use one container per data folder.
+3. Choose **Apply**. In **Docker**, open Reel's **WebUI** and follow [first sign-in](#first-sign-in). Configure media services inside Reel.
+
+For an existing source installation, [back up appdata](docs/configuration.md#operations-and-privacy) first. Keep your port bindings, any [separate MCP listener](docs/agents.md#separate-mcp-access) and the original `/config` mount when changing images.
+
+### Install the published image
+
+For a fresh installation on an x86-64 server, open the Unraid terminal and create the appdata folder once. The `0.4.0` tag selects this beta. Use `latest` to follow the image selected by Community Applications.
 
 ```sh
 install -d -m 700 -o 99 -g 100 /mnt/user/appdata/reel
-docker build -t reel:local .
+docker pull ghcr.io/wranglatang/reel:0.4.0
 ```
 
 Replace the example IP below with a private address assigned to your Unraid host. Change the host port if 8796 is in use.
@@ -47,14 +57,18 @@ docker run -d --name reel --restart unless-stopped \
   --user 99:100 --read-only --tmpfs=/tmp:rw,noexec,nosuid,size=64m \
   --cap-drop=ALL --security-opt=no-new-privileges:true \
   -p 192.168.1.10:8796:8796 \
-  -v /mnt/user/appdata/reel:/config reel:local
+  -v /mnt/user/appdata/reel:/config ghcr.io/wranglatang/reel:0.4.0
 ```
+
+### Build from source
+
+Download the [source](https://github.com/wranglatang/Reel/archive/refs/heads/main.zip), extract it and run `docker build -t reel:local .` from its root. Use the appdata and `docker run` instructions above with `reel:local` as the image.
 
 Alternatively, after creating the data folder, run `docker compose up -d --build` with [Compose](compose.yaml). The supplied file publishes port 8796 on all interfaces. Set the private bind address in `ports` first if needed. Use only one container per data folder.
 
 ### First sign-in
 
-1. Open `http://192.168.1.10:8796/` using your chosen address. Select [**Settings**](docs/settings.png).
+1. Open the WebUI or visit `http://192.168.1.10:8796/` using your server address and host port. Select [**Settings**](docs/settings.png).
 2. In the Unraid container console, run `cat /config/admin-setup.txt`. Paste the one-time code into Reel and set an administrator password of at least 12 characters. The code expires on success.
 3. Under **Access**, set a separate dashboard password if other people can reach Reel. The dashboard username is `reel`.
 4. Under **Services**, pick a service, choose **Active**, enter its base URL and API key, then select **Test connection** and **Save changes**. Use an address reachable from the container. For separate 4K or kids’ libraries, add another instance with its own source ID.

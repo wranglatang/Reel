@@ -1,8 +1,8 @@
 # Reel rollout
 
-## 1. Developer preview · 0.4.0
+## 1. Public beta · 0.4.0
 
-Run one non-root Docker container with a single appdata mount. Store the configuration, agent token and SQLite database together. Keep the public listing unpublished. Import the complete accessible history from each configured service, then run overlapping updates and daily history checks.
+Run one non-root Docker container with a single appdata mount. Store the configuration, agent token and SQLite database together. Import the complete accessible history from each configured service, then run overlapping updates and daily history checks.
 
 The current implementation separates read-only service connectors, SQLite storage, a rebuildable reconciliation view and a small React dashboard. One backend serves the dashboard and versioned agent API. No hosted analytics or AI service receives viewing data.
 
@@ -35,9 +35,9 @@ Reel runs two loops in the same container. The live recorder checks Plex and Jel
 
 ## 4. Community Applications release
 
-The draft [template](../deploy/reel.xml) and [profile](../ca_profile.xml) reference the [Reel repository](https://github.com/wranglatang/Reel). The GHCR package is planned. Pushing source code does not publish an image or submit the listing.
+Reel uses the approved [UNRAID-Launcher template repository](https://github.com/wranglatang/UNRAID-Launcher) for Community Applications. The [template in this project](../deploy/reel.xml) is a copy for testing. Use the same XML in both places. The image and support links belong to Reel.
 
 1. Keep the [MIT licence](../LICENSE), GitHub Issues support link and image tags consistent with the [release checklist](../deploy/README.md). Publish only reviewed source and fictional demo images. Exclude config, appdata, server-specific templates and personal screenshots.
 2. Run unit, browser, container, restart, backup and restore checks. Review dependencies, scan for secrets and scan the final image. Test a clean Unraid installation with the planned appdata identity.
 3. After approval, publish a tagged linux/amd64 image and verify anonymous pulls. Check the image, README, support and icon URLs in the XML. Test upgrade and rollback with a copy of the database.
-4. Follow the [Community Applications XML guidance](https://ca.unraid.net/submit/help/repository-xml) and [submission flow](https://ca.unraid.net/submit). Run Validate and Scan, resolve feedback, and verify listing visibility and installation before announcing availability.
+4. Follow the [Community Applications XML guidance](https://ca.unraid.net/submit/help/repository-xml). Review the template in a pull request against the approved repository. Check the [catalogue status](https://github.com/wranglatang/UNRAID-Launcher/issues/23) and verify an Apps-tab installation before announcing availability there.
