@@ -33,7 +33,7 @@ Use a private network. **The dashboard is open by default**, including viewer na
 
 ### Community Applications
 
-Once [Reel appears in the catalogue](https://ca.unraid.net/apps?category=all&q=reel), open **Apps** in Unraid, search for **reel** and choose the beta from **wranglatang**. Check that the image is `ghcr.io/wranglatang/reel:latest` before installing.
+Once [Reel appears in the catalogue](https://ca.unraid.net/apps?category=all&q=reel), open **Apps** in Unraid, search for **reel** and choose the beta from **Reel’s Repository**. Check that the image is `ghcr.io/wranglatang/reel:latest` before installing.
 
 1. Keep **Dashboard and API** on TCP 8796 or choose another free host port. The template publishes the port on the server's interfaces. Limit access to trusted devices.
 2. Keep **Configuration and database** at `/mnt/user/appdata/reel` or choose a private folder writable by UID 99 and GID 100. A fresh install needs an empty directory. Use one container per data folder.
