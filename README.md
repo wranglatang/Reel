@@ -6,7 +6,7 @@ Reel brings Plex and Jellyfin playback history, Seerr requests and your media li
 
 **Public beta · 0.4.0** · [Install on Unraid](#run-on-unraid) · [Try the demo](#try-the-demo) · [Report an issue](https://github.com/wranglatang/Reel/issues)
 
-The [x86-64 Docker image](https://github.com/wranglatang/Reel/pkgs/container/reel) is public. If Reel is missing from your Apps search, [install the published image directly](#install-the-published-image) without a registry account.
+The [x86-64 Docker image](https://github.com/wranglatang/Reel/pkgs/container/reel) is public. If Reel is missing from your Apps search, [import the same Unraid template](#import-the-template-manually) or [install the image directly](#install-the-published-image).
 
 ![Reel overview with fictional sample data](docs/overview.png)
 
@@ -40,6 +40,27 @@ Once [Reel appears in the catalogue](https://ca.unraid.net/apps?category=all&q=r
 3. Choose **Apply**. In **Docker**, open Reel's **WebUI** and follow [first sign-in](#first-sign-in). Configure media services inside Reel.
 
 For an existing source installation, [back up appdata](docs/configuration.md#operations-and-privacy) first. Keep your port bindings, any [separate MCP listener](docs/agents.md#separate-mcp-access) and the original `/config` mount when changing images.
+
+### Import the template manually
+
+For a fresh install, run this in the Unraid terminal to download the [Community Applications template](https://raw.githubusercontent.com/wranglatang/UNRAID-Launcher/main/deploy/reel.xml). The command leaves an existing user template untouched.
+
+```sh
+dir=/boot/config/plugins/dockerMan/templates-user
+mkdir -p "$dir" && (
+  set -e
+  if [ -e "$dir/my-reel.xml" ]; then
+    echo 'A Reel template already exists. Check the existing container before installing.'
+    exit 1
+  fi
+  tmp=$(mktemp "$dir/.reel.XXXXXXXX")
+  trap 'rm -f "$tmp"' EXIT
+  curl -fsSL https://raw.githubusercontent.com/wranglatang/UNRAID-Launcher/main/deploy/reel.xml -o "$tmp"
+  mv -n "$tmp" "$dir/my-reel.xml"
+)
+```
+
+In **Docker → Add Container**, select **reel** under user templates and follow the [installation steps](#community-applications). If Reel is already running, keep the existing container and its appdata.
 
 ### Install the published image
 

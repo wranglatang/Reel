@@ -7,7 +7,7 @@
 | Field | Value |
 | --- | --- |
 | Public GitHub repository | [wranglatang/Reel](https://github.com/wranglatang/Reel) |
-| Catalogue template | [UNRAID-Launcher listing change](https://github.com/wranglatang/UNRAID-Launcher/pull/24) · [local copy](reel.xml) |
+| Catalogue template | [Published XML](https://raw.githubusercontent.com/wranglatang/UNRAID-Launcher/main/deploy/reel.xml) · [Manual import](../README.md#import-the-template-manually) · [Local copy](reel.xml) |
 | Catalogue profile | [UNRAID-Launcher/ca_profile.xml](https://github.com/wranglatang/UNRAID-Launcher/blob/main/ca_profile.xml) |
 | Licence and support | [MIT](../LICENSE) · [GitHub Issues](https://github.com/wranglatang/Reel/issues) |
 | Image and platform | `ghcr.io/wranglatang/reel:latest` · `linux/amd64` |
