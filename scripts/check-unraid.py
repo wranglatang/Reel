@@ -9,7 +9,7 @@ from urllib.parse import urlparse
 root = Path(__file__).resolve().parents[1]
 repo = "https://github.com/wranglatang/Reel"
 raw = "https://raw.githubusercontent.com/wranglatang/Reel/main/"
-template = "https://raw.githubusercontent.com/wranglatang/UNRAID-Launcher/main/deploy/reel.xml"
+template = raw + "deploy/reel.xml"
 app = ET.parse(root / "deploy/reel.xml").getroot()
 profile = ET.parse(root / "ca_profile.xml").getroot()
 package = json.loads((root / "package.json").read_text())
@@ -32,6 +32,8 @@ check(package["version"] in (root / "README.md").read_text(), "Update README ver
 check(not config["agentToken"] and not config["dashboardPassword"], "Example credentials must be empty")
 check(all(not service["apiKey"] and not service["enabled"] for service in config["services"]), "Review example services")
 expect(profile, "WebPage", repo.rsplit("/", 1)[0])
+for guide in ("README.md", "deploy/README.md"):
+    check(template in (root / guide).read_text(), f"Link to Reel's own Docker template in {guide}")
 for tag, value in {
     "Name": "reel", "Repository": "ghcr.io/wranglatang/reel:latest", "Project": repo,
     "Support": repo + "/issues", "Network": "bridge", "Shell": "sh", "Privileged": "false", "Beta": "true",

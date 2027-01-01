@@ -43,7 +43,7 @@ For an existing source installation, [back up appdata](docs/configuration.md#ope
 
 ### Import the template manually
 
-For a fresh install, run this in the Unraid terminal to download the [Community Applications template](https://raw.githubusercontent.com/wranglatang/UNRAID-Launcher/main/deploy/reel.xml). The command leaves an existing user template untouched.
+For a fresh install, run this in the Unraid terminal to download the [Community Applications template](https://raw.githubusercontent.com/wranglatang/Reel/main/deploy/reel.xml). The command leaves an existing user template untouched.
 
 ```sh
 dir=/boot/config/plugins/dockerMan/templates-user
@@ -55,7 +55,7 @@ mkdir -p "$dir" && (
   fi
   tmp=$(mktemp "$dir/.reel.XXXXXXXX")
   trap 'rm -f "$tmp"' EXIT
-  curl -fsSL https://raw.githubusercontent.com/wranglatang/UNRAID-Launcher/main/deploy/reel.xml -o "$tmp"
+  curl -fsSL https://raw.githubusercontent.com/wranglatang/Reel/main/deploy/reel.xml -o "$tmp"
   mv -n "$tmp" "$dir/my-reel.xml"
 )
 ```

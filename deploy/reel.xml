@@ -15,7 +15,7 @@
   <Category>MediaApp:Video Tools:Utilities</Category>
   <ExtraSearchTerms>media analytics watch history requests MCP Plex Tautulli Jellyfin Emby Sonarr Radarr Seerr Overseerr Jellyseerr</ExtraSearchTerms>
   <WebUI>http://[IP]:[PORT:8796]/</WebUI>
-  <TemplateURL>https://raw.githubusercontent.com/wranglatang/UNRAID-Launcher/main/deploy/reel.xml</TemplateURL>
+  <TemplateURL>https://raw.githubusercontent.com/wranglatang/Reel/main/deploy/reel.xml</TemplateURL>
   <Icon>https://raw.githubusercontent.com/wranglatang/Reel/main/public/reel.png</Icon>
   <Screenshot>https://raw.githubusercontent.com/wranglatang/Reel/main/docs/overview.png</Screenshot>
   <Screenshot>https://raw.githubusercontent.com/wranglatang/Reel/main/docs/viewers.png</Screenshot>

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CommunityApplications>
-  <Profile>I’m wranglatang. I build and maintain self-hosted apps for Unraid, including Reel and Unraid Launcher. I use GitHub Issues for support and bug reports.</Profile>
+  <Profile>I’m wranglatang. I build and maintain open-source tools for people who manage their own media libraries on Unraid. I use GitHub Issues for support and bug reports.</Profile>
   <Icon>https://raw.githubusercontent.com/wranglatang/Reel/main/public/reel.png</Icon>
   <WebPage>https://github.com/wranglatang</WebPage>
 </CommunityApplications>

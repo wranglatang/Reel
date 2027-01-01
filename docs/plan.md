@@ -35,9 +35,9 @@ Reel runs two loops in the same container. The live recorder checks Plex and Jel
 
 ## 4. Community Applications release
 
-Reel uses the approved [UNRAID-Launcher template repository](https://github.com/wranglatang/UNRAID-Launcher) for Community Applications. The [template in this project](../deploy/reel.xml) is a copy for testing. Use the same XML in both places. The image and support links belong to Reel.
+Reel has its own [GitHub repository](https://github.com/wranglatang/Reel), [maintainer profile](../ca_profile.xml) and [Docker template](../deploy/reel.xml). Keep the Community Applications submission, installation links and support requests in this project.
 
 1. Keep the [MIT licence](../LICENSE), GitHub Issues support link and image tags consistent with the [release checklist](../deploy/README.md). Publish only reviewed source and fictional demo images. Exclude config, appdata, server-specific templates and personal screenshots.
 2. Run unit, browser, container, restart, backup and restore checks. Review dependencies, scan for secrets and scan the final image. Test a clean Unraid installation with the planned appdata identity.
 3. After approval, publish a tagged linux/amd64 image and verify anonymous pulls. Check the image, README, support and icon URLs in the XML. Test upgrade and rollback with a copy of the database.
-4. Follow the [Community Applications XML guidance](https://ca.unraid.net/submit/help/repository-xml). Review the template in a pull request against the approved repository. Check the [catalogue status](https://github.com/wranglatang/UNRAID-Launcher/issues/23) and verify an Apps-tab installation before announcing availability there.
+4. Follow the [Community Applications XML guidance](https://ca.unraid.net/submit/help/repository-xml) and [submit Reel](https://ca.unraid.net/submit/new) using its own GitHub URL. Check [My submissions](https://ca.unraid.net/submissions) and verify an Apps-tab installation before announcing catalogue availability.

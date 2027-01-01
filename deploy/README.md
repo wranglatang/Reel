@@ -7,8 +7,8 @@
 | Field | Value |
 | --- | --- |
 | Public GitHub repository | [wranglatang/Reel](https://github.com/wranglatang/Reel) |
-| Catalogue template | [Published XML](https://raw.githubusercontent.com/wranglatang/UNRAID-Launcher/main/deploy/reel.xml) · [Manual import](../README.md#import-the-template-manually) · [Local copy](reel.xml) |
-| Catalogue profile | [UNRAID-Launcher/ca_profile.xml](https://github.com/wranglatang/UNRAID-Launcher/blob/main/ca_profile.xml) |
+| Catalogue template | [Published XML](https://raw.githubusercontent.com/wranglatang/Reel/main/deploy/reel.xml) · [Manual import](../README.md#import-the-template-manually) · [Local copy](reel.xml) |
+| Catalogue profile | [Reel maintainer profile](../ca_profile.xml) |
 | Licence and support | [MIT](../LICENSE) · [GitHub Issues](https://github.com/wranglatang/Reel/issues) |
 | Image and platform | `ghcr.io/wranglatang/reel:latest` · `linux/amd64` |
 | Network | Bridge, TCP 8796 for dashboard, MCP and REST |
@@ -38,8 +38,8 @@ Pushes to main, pull requests and the weekly schedule run Node 24 and 26 tests, 
    ```
 
 4. Verify the [package page](https://github.com/wranglatang/Reel/pkgs/container/reel), install from the template using a private port and an empty test directory, set a password, and check the WebUI, a test connection and persistence after recreation. Update the README to reflect the verified registry status.
-5. For XML changes, copy the tested [reel.xml](reel.xml) to `deploy/reel.xml` in [UNRAID-Launcher](https://github.com/wranglatang/UNRAID-Launcher). Review the diff and required checks before merging. Keep the `TemplateURL` pointed at the approved repository. [Unraid picks up new Docker templates](https://ca.unraid.net/submit/help/builders) from that repository. Avoid a duplicate submission of Reel.
-6. Review the [Community Apps status report](https://github.com/wranglatang/UNRAID-Launcher/issues/23) and the [maintainer dashboard](https://ca.unraid.net/submissions/repository?url=https%3A%2F%2Fgithub.com%2Fwranglatang%2FUNRAID-Launcher) for findings. Verify a fresh install from the Apps tab before advertising catalogue availability.
+5. Use [Community Apps](https://ca.unraid.net/submit/new) with the public repository `https://github.com/wranglatang/Reel`. Grant the Unraid Community Apps GitHub App access to this repository. Validate and scan the template, check the icon and screenshots, then review the submission before confirming.
+6. Once enabled, keep [reel.xml](reel.xml) on Reel's default branch. Unraid reads updates there. Check [Reel’s submission](https://ca.unraid.net/submissions/repository?url=https%3A%2F%2Fgithub.com%2Fwranglatang%2FReel) for notices. Verify a fresh install from the Apps tab before advertising catalogue availability.
 
 ## Local checks
 
