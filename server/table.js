@@ -8,7 +8,15 @@ export const watch = {
   no_evidence: 'No watch found',
 }
 export const playStatus = (x) =>
-  x.completed ? 'Watched' : x.percent != null ? Math.round(x.percent) + '% played' : 'Started'
+  x.completed
+    ? 'Watched'
+    : x.progress === 'brief_start'
+      ? 'Brief start'
+      : x.percent != null
+        ? Math.round(x.percent) + '% played'
+        : x.progress === 'partial'
+          ? 'Partial'
+          : 'Started'
 export const platform = (row, sources) =>
   (row.method === 'tautulli' && sources.find((s) => s.id === row.engine)) ||
   sources.find((s) => s.id === row.source)
@@ -22,6 +30,7 @@ export const columns = {
     ['available', 'Availability', (x) => (x.available ? 'In library' : 'Historical')],
     ['plays', 'Plays'],
     ['requests', 'Requests'],
+    ['bytes', 'Size'],
     ['last', 'Last activity'],
   ],
   history: [

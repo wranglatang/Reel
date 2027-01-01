@@ -1,15 +1,15 @@
 # Reel rollout
 
-## 1. Developer preview · 0.3.2
+## 1. Public beta · 0.4.0
 
-Run one non-root Docker container with a single appdata mount. Store the configuration, agent token and SQLite database together. Keep the public listing unpublished. Import the complete accessible history from each configured service, then run overlapping updates and daily history checks.
+Run one non-root Docker container with a single appdata mount. Store the configuration, agent token and SQLite database together. Import the complete accessible history from each configured service, then run overlapping updates and daily history checks.
 
 The current implementation separates read-only service connectors, SQLite storage, a rebuildable reconciliation view and a small React dashboard. One backend serves the dashboard and versioned agent API. No hosted analytics or AI service receives viewing data.
 
 ### Product priorities
 
 - First verify historical matches and live capture. Keep a count of unresolved items and label-only matches. Prefer preserving uncertainty over assigning a play to the wrong remake.
-- Validate the eight read-only MCP tools against real agent questions. Reuse the same query and reconciliation code as REST. Test request history across aliases, repeat requests, missing coverage and individual viewer summaries. Keep settings, upstream credentials and media changes out of agent tools.
+- Validate the thirteen read-only MCP tools against real agent questions. Reuse the same query and reconciliation code as REST. Test request history across aliases, repeat requests, missing coverage and individual viewer summaries. Keep settings, upstream credentials and media changes out of agent tools.
 - Compare the new Viewers report with individual source histories. Confirm the distinction between known durations, estimated times and sessions with no duration.
 - Verify opt-in Emby recording with an actual server before recommending it for wider community use. Exercise a paused movie, a TV episode and a reconnect. Check completion evidence after a user-state refresh.
 - Use Jellyfin for the Friday newsletter. Leave concurrent stream analytics, geography, notifications and webhooks out of scope. Now Playing continues to show active streams.
@@ -35,9 +35,9 @@ Reel runs two loops in the same container. The live recorder checks Plex and Jel
 
 ## 4. Community Applications release
 
-The draft [template](../deploy/reel.xml) and [profile](../ca_profile.xml) reference the [Reel repository](https://github.com/wranglatang/Reel). The GHCR package is planned. Pushing source code does not publish an image or submit the listing.
+Reel has its own [GitHub repository](https://github.com/wranglatang/Reel), [maintainer profile](../ca_profile.xml) and [Docker template](../deploy/reel.xml). Keep the Community Applications submission, installation links and support requests in this project.
 
 1. Keep the [MIT licence](../LICENSE), GitHub Issues support link and image tags consistent with the [release checklist](../deploy/README.md). Publish only reviewed source and fictional demo images. Exclude config, appdata, server-specific templates and personal screenshots.
 2. Run unit, browser, container, restart, backup and restore checks. Review dependencies, scan for secrets and scan the final image. Test a clean Unraid installation with the planned appdata identity.
 3. After approval, publish a tagged linux/amd64 image and verify anonymous pulls. Check the image, README, support and icon URLs in the XML. Test upgrade and rollback with a copy of the database.
-4. Follow the [Community Applications XML guidance](https://ca.unraid.net/submit/help/repository-xml) and [submission flow](https://ca.unraid.net/submit). Run Validate and Scan, resolve feedback, and verify listing visibility and installation before announcing availability.
+4. Follow the [Community Applications XML guidance](https://ca.unraid.net/submit/help/repository-xml) and [submit Reel](https://ca.unraid.net/submit/new) using its own GitHub URL. Check [My submissions](https://ca.unraid.net/submissions) and verify an Apps-tab installation before announcing catalogue availability.

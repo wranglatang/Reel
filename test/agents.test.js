@@ -136,7 +136,10 @@ test('the optional MCP port serves authenticated tools only', { timeout: 20000 }
   for (const path of ['/', '/ui/settings', '/ui/status', '/api/v1/status', '/health']) {
     assert.equal((await fetch(mcpBase + path, { headers })).status, 404)
   }
-  assert.equal((await fetch(mcpBase + '/ui/sync', { method: 'POST', headers: { 'X-Reel': 'sync' } })).status, 404)
+  assert.equal(
+    (await fetch(mcpBase + '/ui/sync', { method: 'POST', headers: { 'X-Reel': 'sync' } })).status,
+    404,
+  )
   const url = new URL(mcpBase + '/mcp')
   assert.equal((await fetch(url, { method: 'POST' })).status, 401)
   assert.equal((await fetch(url, { headers })).status, 405)
@@ -144,7 +147,7 @@ test('the optional MCP port serves authenticated tools only', { timeout: 20000 }
   const client = new Client({ name: 'reel-mcp-only', version: '1' })
   await client.connect(new StreamableHTTPClientTransport(url, { requestInit: { headers } }))
   t.after(() => client.close())
-  assert.equal((await client.listTools()).tools.length, 8)
+  assert.equal((await client.listTools()).tools.length, 13)
   const result = await client.callTool({ name: 'get_source_health', arguments: {} })
   assert.equal(result.structuredContent.plays, 2)
 })
@@ -166,9 +169,25 @@ test(
         assert.ok(!JSON.stringify(r).includes(sensitive))
       return r.structuredContent
     }
+    await t.test('insight tools share REST totals without exposing a source URL or credentials', async () => {
+      assert.equal((await call('get_playback_summary')).sessions, 2)
+      assert.equal((await call('get_storage_review')).total, 0)
+      assert.equal((await call('get_media_tracks')).items[0].trackStatus, 'unscanned')
+      const r = await call('get_availability_history', { id: 'movie:tmdb:1', user: 'Ada' })
+      assert.equal(r.viewerSeconds, null)
+      assert.equal(r.librarySeconds, 0)
+      const invalid = await client.callTool({
+        name: 'get_season_progress',
+        arguments: { id: 'movie:tmdb:1', user: 'Ada', season: 1 },
+      })
+      assert.equal(invalid.isError, true)
+    })
     await t.test('only read-only tools and matching dashboard descriptions', async () => {
       const { tools } = await client.listTools()
-      assert.equal(tools.length, 8)
+      assert.equal(tools.length, 13)
+      const required = (name) => tools.find((t) => t.name === name).inputSchema.required
+      assert.deepEqual(required('get_season_progress').sort(), ['id', 'season', 'user'])
+      assert.deepEqual(required('get_availability_history'), ['id'])
       assert.ok(
         tools.every(
           (t) => t.annotations.readOnlyHint && !t.annotations.destructiveHint && !t.annotations.openWorldHint,

@@ -83,6 +83,6 @@ const result=await fetch(base+'/mcp',{
 assert.equal(result.status,200)
 const raw=await result.text()
 const reply=JSON.parse(raw.startsWith('event:') ? raw.split('data: ')[1].split('\n')[0] : raw)
-assert.equal(reply.result.tools.length,8)
+assert.equal(reply.result.tools.length,13)
 console.log('Recreation, persistence and MCP checks passed')
 JS

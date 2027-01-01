@@ -1,5 +1,6 @@
 import { randomUUID, createHash } from 'node:crypto'
 import { client } from './connectors.js'
+import { livePlayback, selectedTracks } from './media.js'
 const ep = (s, n) =>
   s != null && n != null ? 'S' + String(s).padStart(2, '0') + 'E' + String(n).padStart(2, '0') : ''
 const seconds = (v, scale) =>
@@ -33,7 +34,6 @@ export function streams(s, response) {
     const duration = plex ? seconds(x.duration, 1000) : seconds(x.RunTimeTicks, 1e7)
     const percent =
       duration && position != null ? Math.min(100, Math.round((100 * position) / duration)) : null
-    const decision = plex ? x.TranscodeSession?.videoDecision : entry.PlayState?.PlayMethod
     rows.push({
       key: identity(s.id, handle, account || user, item),
       source: s.id,
@@ -51,7 +51,8 @@ export function streams(s, response) {
       percent,
       paused,
       client: plex ? x.Player?.product : entry.Client,
-      playback: decision || (plex && !x.TranscodeSession ? 'direct play' : null),
+      playback: livePlayback(entry, plex),
+      selected: selectedTracks(entry, plex),
     })
   }
   return rows
@@ -100,6 +101,10 @@ export function advance(previous, samples, now, period) {
       x.position > p.position
     active.push({
       ...x,
+      modes: [...new Set([...(p?.modes || []), x.playback])],
+      selected: x.selected || p?.selected,
+      firstPosition: p?.firstPosition ?? x.position,
+      peakPercent: x.percent == null ? p?.peakPercent : Math.max(x.percent, p?.peakPercent || 0),
       uid: p?.uid || randomUUID(),
       at: p?.at ?? now,
       last: now,
@@ -148,6 +153,7 @@ export function monitor(db, onFinish) {
         const rows = streams(s, response)
         const { active, finished } = advance(db.tracking(s.id), rows, now, period)
         if (active.length || finished.length) db.record(s.id, active, finished)
+        db.check(s.id, 'live', now, true, period)
         const current = active
           .filter((x) => !x.missing)
           .map(
@@ -158,6 +164,7 @@ export function monitor(db, onFinish) {
               episode,
               client,
               playback,
+              selected,
               position,
               duration,
               percent,
@@ -174,6 +181,7 @@ export function monitor(db, onFinish) {
               episode,
               client,
               playback,
+              selected,
               position,
               duration,
               percent,
@@ -187,6 +195,7 @@ export function monitor(db, onFinish) {
         health.set(s.id, { source: s.id, success: now, since: since || now, current })
         if (finished.length) onFinish()
       } catch {
+        if (generation === epoch) db.check(s.id, 'live', Date.now(), false, period)
         if (generation === epoch)
           health.set(s.id, {
             source: s.id,

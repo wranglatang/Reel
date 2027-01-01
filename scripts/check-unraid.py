@@ -9,6 +9,7 @@ from urllib.parse import urlparse
 root = Path(__file__).resolve().parents[1]
 repo = "https://github.com/wranglatang/Reel"
 raw = "https://raw.githubusercontent.com/wranglatang/Reel/main/"
+template = raw + "deploy/reel.xml"
 app = ET.parse(root / "deploy/reel.xml").getroot()
 profile = ET.parse(root / "ca_profile.xml").getroot()
 package = json.loads((root / "package.json").read_text())
@@ -30,18 +31,21 @@ check((root / "LICENSE").read_text().startswith("MIT License") and package["lice
 check(package["version"] in (root / "README.md").read_text(), "Update README version")
 check(not config["agentToken"] and not config["dashboardPassword"], "Example credentials must be empty")
 check(all(not service["apiKey"] and not service["enabled"] for service in config["services"]), "Review example services")
-expect(profile, "WebPage", repo)
-expect(profile, "Forum", repo + "/issues")
+expect(profile, "WebPage", repo.rsplit("/", 1)[0])
+for guide in ("README.md", "deploy/README.md"):
+    check(template in (root / guide).read_text(), f"Link to Reel's own Docker template in {guide}")
 for tag, value in {
     "Name": "reel", "Repository": "ghcr.io/wranglatang/reel:latest", "Project": repo,
-    "Support": repo + "/issues", "Network": "bridge", "Shell": "sh", "Privileged": "false",
-    "TemplateURL": raw + "deploy/reel.xml", "License": "MIT",
+    "Support": repo + "/issues", "Network": "bridge", "Shell": "sh", "Privileged": "false", "Beta": "true",
+    "TemplateURL": template, "License": "MIT",
     "Registry": repo + "/pkgs/container/reel", "ReadMe": repo + "#run-on-unraid",
     "WebUI": "http://[IP]:[PORT:%s]/" % config["port"],
 }.items():
     expect(app, tag, value)
 
 check(app.findtext("Overview", "").strip() and not list(app.find("Overview")), "Plain text overview required")
+check(app.findall("Screenshot") and "admin-setup.txt" in app.findtext("Requires", ""),
+      "Provide demo screenshots and first-run instructions")
 check(set(app.findtext("Category", "").split()) == {"MediaApp:Video", "Tools:Utilities"}, "Check categories")
 for node in [profile, app]:
     expect(node, "Icon", raw + "public/reel.png")

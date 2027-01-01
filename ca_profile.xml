@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CommunityApplications>
-  <Profile>wranglatang maintains Reel for Unraid. Reel brings playback history, requests and media libraries together on your server. See the project README for setup instructions and use GitHub Issues for support.</Profile>
+  <Profile>I’m wranglatang. I build and maintain open-source tools for people who manage their own media libraries on Unraid. I use GitHub Issues for support and bug reports.</Profile>
   <Icon>https://raw.githubusercontent.com/wranglatang/Reel/main/public/reel.png</Icon>
-  <WebPage>https://github.com/wranglatang/Reel</WebPage>
-  <Forum>https://github.com/wranglatang/Reel/issues</Forum>
+  <WebPage>https://github.com/wranglatang</WebPage>
 </CommunityApplications>

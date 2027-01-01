@@ -73,6 +73,21 @@ const ago = (t) => {
 }
 const fmt = (n) => Number(n || 0).toLocaleString('en-GB')
 const kind = (m) => (m.type === 'movie' ? 'Movie' : 'TV show')
+const size = (bytes) =>
+  !bytes ? '—' : bytes >= 1e12 ? (bytes / 1e12).toFixed(2) + ' TB' : (bytes / 1e9).toFixed(1) + ' GB'
+const method = (value) =>
+  ({ direct_play: 'Direct play', direct_stream: 'Direct stream', transcode: 'Transcoded' })[value] ||
+  'Method unknown'
+const span = (n) =>
+  n == null
+    ? 'Unknown'
+    : n === 0
+      ? 'One observation'
+      : n >= 86400
+        ? (n / 86400).toFixed(1) + ' days'
+        : n >= 3600
+          ? (n / 3600).toFixed(1) + ' hours'
+          : Math.floor(n / 60) + ' min'
 const seconds = (n) =>
   !n ? '—' : (n >= 3600 ? Math.floor(n / 3600) + 'h ' : '') + Math.floor((n % 3600) / 60) + 'm'
 const plural = (n, label) => fmt(n) + ' ' + label + (n === 1 ? '' : 's')
@@ -413,7 +428,7 @@ function NowPlaying({ status }) {
             <strong>
               {x.title} {x.episode}
             </strong>
-            <small>{[x.user, x.client, x.playback].filter(Boolean).join(' · ')}</small>
+            <small>{[x.user, x.client, method(x.playback)].filter(Boolean).join(' · ')}</small>
           </div>
           <Platform status={status} row={x} />
           {x.percent != null && <progress value={x.percent} max="100" aria-label="Playback progress" />}
@@ -504,6 +519,9 @@ function Table({ rows, page, status, open, scoped, table }) {
                     <td>{r.available ? 'In library' : 'Historical'}</td>
                     <td>{r.plays}</td>
                     <td>{r.requests}</td>
+                    <td title="Reported Radarr and Sonarr sizes. Copies can share storage.">
+                      {size(r.bytes)}
+                    </td>
                     <td>{ago(r.last)}</td>
                   </>
                 ) : (
@@ -517,6 +535,9 @@ function Table({ rows, page, status, open, scoped, table }) {
                       <>
                         <td>
                           <Platform row={r} status={status} />
+                          {r.playback && r.playback !== 'unknown' && (
+                            <small className="method">{method(r.playback)}</small>
+                          )}
                         </td>
                         <td title={r.estimated ? 'Estimated from live session checks' : undefined}>
                           {r.estimated && r.seconds ? '≈ ' : ''}
@@ -525,7 +546,12 @@ function Table({ rows, page, status, open, scoped, table }) {
                       </>
                     ) : (
                       <>
-                        <td>{r.status}</td>
+                        <td>
+                          {r.status}
+                          {r.opportunity?.firstObserved && (
+                            <small className="method">Seen {ago(r.opportunity.firstObserved)}</small>
+                          )}
+                        </td>
                         <td>
                           {scoped ? (
                             <>
@@ -739,7 +765,17 @@ function Browse({ page, search, version, status, open, scope, recent }) {
       ['quiet', 'No activity in 3 years'],
       ['unplayed', 'No watch evidence'],
     ],
-    history: [['completed', 'Watched']],
+    history: [
+      ['completed', 'Watched'],
+      ['brief_start', 'Brief starts'],
+      ['partial', 'Partial'],
+      ['unfinished', 'Unfinished · 14 days'],
+      ['unknown', 'Unknown progress'],
+      ['returned', 'Played again'],
+      ['direct_play', 'Direct play'],
+      ['direct_stream', 'Direct stream'],
+      ['transcode', 'Transcoded'],
+    ],
     requests: [
       ['repeat', 'Repeat requests'],
       ['no_evidence', 'No watch found'],
@@ -792,6 +828,12 @@ function Browse({ page, search, version, status, open, scope, recent }) {
       </div>
       {data ? (
         <>
+          {filter === 'unfinished' && (
+            <p className="availability-note">
+              Partial plays at least 14 days old with no later play found for that viewer and item. Missing
+              history can affect this list.
+            </p>
+          )}
           {filter === 'available_no_evidence' && (
             <p className="availability-note">
               Approved or completed requests that Seerr marked available at the last sync, with no later watch
@@ -886,6 +928,40 @@ function Connections({ status, sync, version, go }) {
           </button>
         </p>
       </section>
+      <details className="card block coverage">
+        <summary>
+          History coverage ·{' '}
+          {status.sources.reduce(
+            (n, s) => n + Object.values(s.coverage || {}).reduce((sum, x) => sum + x.gapCount, 0),
+            0,
+          )}{' '}
+          gaps
+        </summary>
+        <p>
+          Checks begin when tracking is enabled. A successful import can recover older events. It cannot
+          establish continuous playback coverage.
+        </p>
+        {status.sources.map((s) => (
+          <div key={s.id} className="coverage-source">
+            <b>{s.name}</b>
+            <small>
+              First playback evidence · {date(s.firstPlayback, true)} · Last full import ·{' '}
+              {date(s.full, true)}
+            </small>
+            {Object.entries(s.coverage || {}).map(([key, c]) => (
+              <div key={key}>
+                {key === 'sync' ? 'Imports' : 'Live checks'} since {date(c.trackingSince, true)} ·{' '}
+                {plural(c.gapCount, 'gap')}
+                {c.gaps.slice(-3).map((g) => (
+                  <small key={g.from}>
+                    {new Date(g.from).toLocaleString()} – {new Date(g.through).toLocaleString()} · {g.cause}
+                  </small>
+                ))}
+              </div>
+            ))}
+          </div>
+        ))}
+      </details>
       {status.monitors?.length > 0 && (
         <article className="card block">
           <h2>Live playback checks</h2>
@@ -1083,6 +1159,154 @@ function Agent({ status }) {
     </>
   )
 }
+function SeasonPanel({ m, version }) {
+  const [viewer, setViewer] = useState(m.viewers[0])
+  const [season, setSeason] = useState(m.seasons[0])
+  const { data: r, error } = useData(
+    'season?' + new URLSearchParams({ id: m.id, user: viewer, season }),
+    version,
+  )
+  return (
+    <section className="season-panel">
+      <h3>Season progress</h3>
+      <div className="insight-inputs">
+        <select aria-label="Season viewer" value={viewer} onChange={(e) => setViewer(e.target.value)}>
+          {m.viewers.map((x) => (
+            <option key={x}>{x}</option>
+          ))}
+        </select>
+        <select aria-label="Season" value={season} onChange={(e) => setSeason(e.target.value)}>
+          {m.seasons.map((x) => (
+            <option key={x} value={x}>
+              Season {x}
+            </option>
+          ))}
+        </select>
+      </div>
+      {r ? (
+        <>
+          {[
+            ['aired', 'Aired'],
+            ['available', 'In library'],
+            ['viewerVisible', 'Visible to viewer'],
+          ].map(([key, label]) => {
+            const stat = r[key]
+            return (
+              <div className="meter" key={key}>
+                <span>{label}</span>
+                <progress value={stat.percent || 0} max="100" />
+                <b>
+                  {stat.total == null
+                    ? 'Unknown'
+                    : stat.completed +
+                      ' / ' +
+                      stat.total +
+                      (stat.percent == null ? '' : ' · ' + stat.percent + '%')}
+                </b>
+              </div>
+            )
+          })}
+          <small>Distinct completions · {r.completedEpisodes.join(', ') || 'None confirmed'}</small>
+          {r.missingFromLibrary.length > 0 && (
+            <small>Missing from library · {r.missingFromLibrary.join(', ')}</small>
+          )}
+          {r.playedFlagOnly.length > 0 && <small>Played flag only · {r.playedFlagOnly.join(', ')}</small>}
+          {r.needsReview && (
+            <small>Review coverage and episode matches before relying on these figures.</small>
+          )}
+        </>
+      ) : (
+        <small>{error ? 'Progress unavailable' : 'Checking episodes…'}</small>
+      )}
+    </section>
+  )
+}
+function TrackPanel({ m, name, version }) {
+  const [offset, setOffset] = useState(0)
+  const [filter, setFilter] = useState('')
+  const { data, error } = useData(
+    'tracks?' + new URLSearchParams({ id: m.id, filter, limit: 6, offset }),
+    version,
+  )
+  const label = {
+    present: 'English subtitles',
+    forced_only: 'Forced English only',
+    not_listed: 'No English listed',
+    unknown_language: 'Unlabelled subtitles',
+    unscanned: 'Not scanned',
+    default_differs: 'Other default audio',
+  }
+  const tracks = (rows) =>
+    rows
+      .map((x) =>
+        [
+          x.language,
+          x.default ? 'default' : '',
+          x.forced ? 'forced' : '',
+          x.external ? 'external' : '',
+          x.hearingImpaired ? 'SDH' : '',
+        ]
+          .filter(Boolean)
+          .join(' '),
+      )
+      .join(', ') || 'None listed'
+  return (
+    <details className="tracks">
+      <summary>Audio &amp; subtitles</summary>
+      <select
+        aria-label="Track filter"
+        value={filter}
+        onChange={(e) => {
+          setFilter(e.target.value)
+          setOffset(0)
+        }}
+      >
+        <option value="">All copies</option>
+        {Object.entries(label).map(([v, text]) => (
+          <option key={v} value={v}>
+            {text}
+          </option>
+        ))}
+      </select>
+      {data ? (
+        <>
+          <small>
+            {fmt(data.total)} {data.total === 1 ? 'match' : 'matches'} · External files may be missing from
+            reports.
+          </small>
+          {data.items.map((x, i) => (
+            <div className="track-row" key={i}>
+              <b>{[name(x.source), x.episode, x.quality].filter(Boolean).join(' · ')}</b>
+              <small>{label[x.trackStatus]}</small>
+              {x.scanned && (
+                <>
+                  <small>Audio · {tracks(x.audio)}</small>
+                  <small>Subtitles · {tracks(x.subtitles)}</small>
+                </>
+              )}
+            </div>
+          ))}
+          {data.total > 6 && (
+            <div className="insight-inputs">
+              <button className="link" disabled={!offset} onClick={() => setOffset(offset - 6)}>
+                Previous
+              </button>
+              <button
+                className="link"
+                disabled={offset + 6 >= data.total}
+                onClick={() => setOffset(offset + 6)}
+              >
+                Next
+              </button>
+            </div>
+          )}
+        </>
+      ) : (
+        <small>{error ? 'Tracks unavailable' : 'Loading…'}</small>
+      )}
+    </details>
+  )
+}
 function Detail({ id, close, status, version }) {
   const { data: m, error } = useData('title?years=3&id=' + encodeURIComponent(id), version)
   const ref = useRef()
@@ -1148,14 +1372,35 @@ function Detail({ id, close, status, version }) {
                 Playback history starts later or is missing for {m.shortHistorySources.map(name).join(', ')}.
               </small>
             )}
-            <h3>Library copies</h3>
+            {m.type === 'show' && m.seasons.length > 0 && m.viewers.length > 0 && (
+              <SeasonPanel key={m.id} m={m} version={version} />
+            )}
+            <h3>Library copies · {size(m.bytes)}</h3>
             {m.copies.map((x) => (
               <div className="line" key={x.source + x.uid}>
                 <Platform row={x} status={status} />
-                <span>{x.quality || x.library || (x.available ? 'Available' : 'Tracked')}</span>
+                <span>
+                  {[
+                    x.quality || x.library || (x.available ? 'Available' : 'Tracked'),
+                    x.bytes > 0 ? size(x.bytes) : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </span>
               </div>
             ))}
             {!m.copies.length && <small>No current copies</small>}
+            {m.bytes > 0 && <small>Manager totals can include shared files. Plays cover all copies.</small>}
+            <TrackPanel key={'tracks' + m.id} m={m} name={name} version={version} />
+            <h3>Playback method · last 3 years</h3>
+            <div className="facts">
+              {Object.entries(m.playbackSummary.modes).map(([key, value]) => (
+                <div key={key}>
+                  <b>{fmt(value)}</b>
+                  <small>{key === 'unknown' ? 'Unknown' : method(key)}</small>
+                </div>
+              ))}
+            </div>
             <h3>Requests · {m.requests.length}</h3>
             {m.requests.map((x) => (
               <div className="line" key={x.source + x.uid}>
@@ -1167,10 +1412,29 @@ function Detail({ id, close, status, version }) {
                   {x.nextRequestAt && (
                     <small>Before next request · {watch[x.watchedBeforeNextRequest]}</small>
                   )}
+                  {x.opportunity && (
+                    <small>
+                      Library · {span(x.opportunity.librarySeconds)}
+                      <br />
+                      Viewer visibility · {span(x.opportunity.viewerSeconds)}
+                      {x.opportunity.addedEstimate && (
+                        <>
+                          <br />
+                          Added · {date(x.opportunity.addedEstimate, true)} (estimate)
+                        </>
+                      )}
+                    </small>
+                  )}
                 </div>
                 <span>{watch[x.watched]}</span>
               </div>
             ))}
+            {!!m.requests.length && (
+              <small>
+                Observed intervals start at import and exclude gaps. For series, any episode in the requested
+                seasons counts. A library entry alone does not prove access.
+              </small>
+            )}
             <h3>Recent plays</h3>
             {m.playsRecent.slice(0, 12).map((x) => (
               <div className="line" key={x.source + x.uid}>
@@ -1178,6 +1442,15 @@ function Detail({ id, close, status, version }) {
                   {x.user} {x.episode}
                   <small>
                     {date(x.at, true)} · {[...new Set(x.evidence.map((e) => name(e.source)))].join(' + ')}
+                    <br />
+                    {[
+                      method(x.playback),
+                      x.returnedAt ? 'Played again' : null,
+                      x.selected?.audio && 'Audio ' + x.selected.audio,
+                      x.selected?.subtitle && 'Subtitles ' + x.selected.subtitle,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
                   </small>
                 </div>
                 <span>{playStatus(x)}</span>

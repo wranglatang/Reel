@@ -1,3 +1,4 @@
+import { versions, playbackMode } from './media.js'
 const date = (value) => (value ? Date.parse(value) || null : null)
 const unix = (value) => Number(value) * 1000 || null
 const episode = (season, num) =>
@@ -74,7 +75,7 @@ async function pages(load, accept) {
   throw new ServiceError('Too many pages')
 }
 
-async function plex({ s, get, rows, since }) {
+async function plex({ s, get, rows, since, db }) {
   const p = async (path, q) => (await get(path, q)).MediaContainer
   const load = (path, params, accept) =>
     pages(async (offset) => {
@@ -87,10 +88,19 @@ async function plex({ s, get, rows, since }) {
     }, accept)
   const users = new Map(((await p('/accounts')).Account || []).map((u) => [String(u.id), u.name]))
   const sections = await p('/library/sections')
+  const details = []
+  function inventory(x) {
+    if (!/^\d+$/.test(x.ratingKey)) return
+    const ref = 'streams:' + x.ratingKey
+    const cached = since && db?.cache(s.id, ref)
+    if (cached && cached.updated === x.updatedAt) x.versions = cached.versions
+    else details.push({ x, ref })
+  }
   for (const dir of sections.Directory || []) {
     if (!['movie', 'show'].includes(dir.type)) continue
     await load('/library/sections/' + dir.key + '/all', { includeGuids: 1 }, (batch) => {
       for (const x of batch) {
+        if (x.type === 'movie') inventory(x)
         const refs = Object.fromEntries((x.Guid || []).map((g) => g.id.split('://')))
         rows.push({
           kind: 'copy',
@@ -101,10 +111,52 @@ async function plex({ s, get, rows, since }) {
           added: unix(x.addedAt),
           quality: x.Media?.[0]?.videoResolution,
           art: x.thumb,
-          available: true,
+          available: !x.deletedAt,
+          versions: x.type === 'movie' ? x.versions || versions(x, true) : undefined,
         })
       }
     })
+    if (dir.type === 'show') {
+      await load('/library/sections/' + dir.key + '/all', { type: 4, includeGuids: 1 }, (batch) => {
+        for (const x of batch) {
+          if (x.type !== 'episode' || !x.grandparentRatingKey) continue
+          inventory(x)
+          rows.push({
+            kind: 'episode',
+            uid: x.ratingKey,
+            type: 'show',
+            title: x.grandparentTitle,
+            local: s.id + ':' + x.grandparentRatingKey,
+            episode: episode(x.parentIndex, x.index),
+            multiEpisode: x.indexEnd > x.index,
+            library: dir.title,
+            added: unix(x.addedAt),
+            available: !x.deletedAt,
+            versions: x.versions || versions(x, true),
+          })
+        }
+      })
+    }
+  }
+  const byKey = new Map(rows.map((r) => [String(r.uid), r]))
+  for (let i = 0; i < details.length; i += 30) {
+    const chunk = details.slice(i, i + 30)
+    try {
+      const batch = await p('/library/metadata/' + chunk.map((d) => d.x.ratingKey).join(','))
+      for (const x of batch.Metadata || []) {
+        const row = byKey.get(String(x.ratingKey))
+        if (!row) continue
+        const info = versions(x, true)
+        if (info.some((v) => v.scanned)) {
+          row.versions = info
+          db?.save(s.id, 'streams:' + x.ratingKey, { updated: x.updatedAt, versions: info })
+        }
+      }
+    } catch (e) {
+      // Stream metadata is optional. Never discard a complete library because one item vanished.
+      if (!(e instanceof ServiceError)) throw e
+      if (!e.message.startsWith('HTTP 404')) break
+    }
   }
   if (s.history === false) return
   await load('/status/sessions/history/all', { sort: 'viewedAt:desc' }, (batch) => {
@@ -179,12 +231,14 @@ async function tautulli({ s, get, rows, since }) {
             item: String(x.rating_key || ''),
             at: unix(x.started),
             end: unix(x.stopped),
-            seconds: Number(x.play_duration ?? x.duration) || 0,
+            seconds:
+              x.play_duration == null && x.duration == null ? null : Number(x.play_duration ?? x.duration),
             user: u?.username || x.user || x.friendly_name || 'Plex #' + x.user_id,
             account: u?.is_admin ? '1' : String(x.user_id),
             engine,
             completed: Number(x.watched_status) === 1,
-            percent: Number(x.percent_complete) || 0,
+            percent: x.percent_complete == null ? null : Number(x.percent_complete),
+            playback: playbackMode(x.transcode_decision),
             method: grouping ? 'tautulli' : 'segment',
           })
         }
@@ -228,7 +282,7 @@ async function jelly({ s, get, rows, since }) {
   await items(
     {
       IncludeItemTypes: emby ? 'Movie,Series,Episode' : 'Movie,Series,Episode,BoxSet',
-      Fields: 'ProviderIds,DateCreated',
+      Fields: 'ProviderIds,DateCreated,MediaSources,MediaStreams',
     },
     (batch) => {
       for (const x of batch) {
@@ -243,13 +297,17 @@ async function jelly({ s, get, rows, since }) {
           kind: x.Type === 'Episode' ? 'episode' : 'copy',
           uid: x.Id,
           ...fields(x),
-          available: true,
+          available: !x.IsMissing && x.LocationType !== 'Virtual',
+          audience: [],
+          multiEpisode: x.IndexNumberEnd > x.IndexNumber,
+          versions: x.Type === 'Series' ? undefined : versions(x),
           added: date(x.DateCreated),
           art: x.ImageTags?.Primary ? x.Id : null,
         })
       }
     },
   )
+  const indexed = new Map(rows.map((x) => [x.uid, x]))
   for (const u of users) {
     await items(
       {
@@ -262,6 +320,7 @@ async function jelly({ s, get, rows, since }) {
       (batch) => {
         for (const x of batch) {
           if (x.Type !== 'Movie' && x.Type !== 'Episode') continue
+          indexed.get(x.Id)?.audience?.push(u.Name)
           const d = x.UserData
           if (!d || !(d.Played || d.PlayCount || d.LastPlayedDate || d.PlaybackPositionTicks)) continue
           rows.push({
@@ -307,11 +366,33 @@ async function jelly({ s, get, rows, since }) {
   )
 }
 
-async function arr({ s, get, rows, since }) {
+async function arr({ s, get, rows, since, db }) {
   const movie = s.type === 'radarr',
     type = movie ? 'movie' : 'show',
     resource = movie ? 'movie' : 'series'
   for (const x of await get('/api/v3/' + resource)) {
+    let schedule
+    if (!movie && Number.isSafeInteger(x.id)) {
+      const ref = 'airing:' + x.id
+      const stamp = JSON.stringify([x.tvdbId, x.statistics?.totalEpisodeCount, x.status])
+      const cached = since && db?.cache(s.id, ref)
+      if (cached && cached.stamp === stamp) schedule = cached.episodes
+      else
+        try {
+          const ep = await get('/api/v3/episode', { seriesId: x.id })
+          if (Array.isArray(ep) && ep.length) {
+            schedule = ep.map((e) => ({
+              season: e.seasonNumber,
+              number: e.episodeNumber,
+              air: date(e.airDateUtc || e.airDate),
+              tvdb: e.tvdbId || null,
+            }))
+            db?.save(s.id, ref, { stamp, episodes: schedule })
+          }
+        } catch (e) {
+          if (!(e instanceof ServiceError && e.message.startsWith('HTTP 404'))) throw e
+        }
+    }
     rows.push({
       kind: 'copy',
       uid: x.id,
@@ -321,6 +402,8 @@ async function arr({ s, get, rows, since }) {
       monitored: x.monitored,
       bytes: x.sizeOnDisk ?? x.statistics?.sizeOnDisk,
       quality: x.movieFile?.quality?.quality?.name,
+      schedule,
+      seriesStatus: x.status,
     })
   }
   await pages(
@@ -420,5 +503,7 @@ export async function collect(s, db, since = 0, get = client(s)) {
     since,
     db,
   })
+  for (const row of rows)
+    if (row.versions) row.editions = [...new Set(row.versions.map((v) => v.edition))].sort()
   return rows
 }

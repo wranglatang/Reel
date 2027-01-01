@@ -87,6 +87,9 @@ export function storage(path) {
       source TEXT, kind TEXT, uid TEXT, data TEXT NOT NULL, current INTEGER NOT NULL,
       PRIMARY KEY(source,kind,uid));
     CREATE TABLE IF NOT EXISTS tracking (source TEXT PRIMARY KEY, data TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS checks (
+      source TEXT, channel TEXT, start INTEGER, last INTEGER, ok INTEGER, checks INTEGER,
+      period INTEGER, PRIMARY KEY(source,channel,start));
     CREATE TABLE IF NOT EXISTS sync (
       source TEXT PRIMARY KEY, success INTEGER, full INTEGER, error TEXT, stats TEXT);
     CREATE TABLE IF NOT EXISTS metadata(source TEXT, ref TEXT, value TEXT, PRIMARY KEY(source,ref));`)
@@ -99,7 +102,22 @@ export function storage(path) {
   const prior = db.prepare('SELECT * FROM sync WHERE source=?')
   const lookup = db.prepare('SELECT value FROM metadata WHERE source=? AND ref=?')
   const remember = db.prepare('INSERT OR REPLACE INTO metadata VALUES(?,?,?)')
+  const recent = db.prepare('SELECT * FROM checks WHERE source=? AND channel=? ORDER BY start DESC LIMIT 1')
+  const append = db.prepare('INSERT OR REPLACE INTO checks VALUES(?,?,?,?,?,?,?)')
+  // Store one row per uninterrupted run, not one row per live poll.
+  function check(id, channel, at, ok, period) {
+    const old = recent.get(id, channel)
+    const continuous = old && old.ok === +ok && period === old.period && at - old.last <= period * 1.75
+    append.run(id, channel, continuous ? old.start : at, at, +ok, continuous ? old.checks + 1 : 1, period)
+  }
+  const previous = db.prepare(
+    "SELECT kind,uid,data,current FROM records WHERE source=? AND kind IN ('copy','episode','request')",
+  )
   return {
+    check,
+    checks(id) {
+      return db.prepare('SELECT * FROM checks WHERE source=? ORDER BY start').all(id)
+    },
     close: () => db.close(),
     trackingSources: () =>
       db
@@ -128,26 +146,54 @@ export function storage(path) {
       const list = []
       const stmt = db.prepare('SELECT * FROM records WHERE source=?')
       for (const source of ids)
-        for (const row of stmt.iterate(source))
-          list.push({ ...JSON.parse(row.data), source, kind: row.kind, uid: row.uid, current: !!row.current })
+        for (const row of stmt.iterate(source)) {
+          const { visibility, schedule, ...data } = JSON.parse(row.data)
+          const entry = { ...data, source, kind: row.kind, uid: row.uid, current: !!row.current }
+          // Do not expose other viewers' permissions or an entire schedule on raw/list routes.
+          if (visibility) Object.defineProperty(entry, 'visibility', { value: visibility })
+          if (schedule) Object.defineProperty(entry, 'schedule', { value: schedule })
+          list.push(entry)
+        }
       return list
     },
-    fail(id, message) {
+    fail(id, message, at = Date.now(), period = 3600000) {
+      check(id, 'sync', at, false, period)
       db.prepare(
         'INSERT INTO sync(source,error) VALUES(?,?) ON CONFLICT(source) DO UPDATE SET error=excluded.error',
       ).run(id, message)
     },
-    commit(id, rows, started, full) {
+    commit(id, rows, started, full, period = 3600000) {
       const old = prior.get(id)
       db.exec('BEGIN IMMEDIATE')
       try {
+        const priorRows = new Map()
+        for (const row of previous.iterate(id)) priorRows.set(row.kind + ':' + row.uid, row)
+        const contiguous = old?.success && !old.error && started - old.success <= period * 1.75
+        check(id, 'sync', started, true, period)
         // Missing inventory stays available for linking historical plays.
         db.prepare(
           "UPDATE records SET current=0 WHERE source=? AND kind IN ('copy','state','request','episode','collection')",
         ).run(id)
-        for (const { kind, uid, ...data } of rows) {
+        for (const { kind, uid, audience, ...data } of rows) {
           if (uid == null || uid === '') throw Error('Missing identifier')
           if (kind === 'collection' && classify.run(id, String(uid)).changes) continue
+          if (['copy', 'episode', 'request'].includes(kind)) {
+            const prev = priorRows.get(kind + ':' + uid)
+            const history = prev ? JSON.parse(prev.data).visibility || [] : []
+            if (data.available && !data.archived) {
+              const last = history.at(-1)
+              const scope = { library: data.library, editions: data.editions, users: audience?.sort() }
+              if (
+                contiguous &&
+                prev?.current &&
+                last?.through === old.success &&
+                JSON.stringify(last.scope) === JSON.stringify(scope)
+              )
+                last.through = started
+              else history.push({ from: started, through: started, scope })
+            }
+            data.visibility = history
+          }
           put.run(id, kind, String(uid), JSON.stringify(data))
         }
         const stats = Object.fromEntries(

@@ -1,3 +1,4 @@
+import { enrich } from './insights.js'
 // Derive all joins from the retained source records. A changed alias or a
 // restored library can resolve an old event without rewriting its provenance.
 const norm = (s) =>
@@ -317,7 +318,12 @@ export function reconcile(records, config) {
       best.evidence.push(evidence(x))
       best.observedSeconds = (best.observedSeconds || 0) + x.seconds
       best.client ??= x.client
-      best.playback ??= x.playback
+      if (!best.playback || best.playback === 'unknown') best.playback = x.playback
+      best.selected ??= x.selected
+      best.peakPercent ??= x.peakPercent
+      best.position ??= x.position
+      best.duration ??= x.duration
+      best.modes ??= x.modes
       if (best.seconds == null || best.estimated) {
         best.seconds = best.observedSeconds
         best.estimated = true
@@ -342,6 +348,7 @@ export function reconcile(records, config) {
       if (p) {
         x.linked = true
         audit.statesLinked++
+        if (x.resumeSeconds > 0) p.resumeSeconds = x.resumeSeconds
         p.evidence.push(evidence(x))
         if (x.completed) p.completed = true
       }
@@ -381,6 +388,7 @@ export function reconcile(records, config) {
       r.watchedBeforeNextRequest = r.nextRequestAt ? outcome(r.nextRequestAt) : null
     }
   }
+  enrich(titles, records, mediaById, services, identity)
   const stats = {}
   for (const s of services.values()) {
     const source = records.filter((x) => x.source === s.id)

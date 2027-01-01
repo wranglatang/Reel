@@ -9,7 +9,8 @@ const page = {
   offset: z.int().min(0).max(100000000).optional().describe('Zero-based row offset.'),
 }
 const text = z.string().trim().min(1).max(256)
-const user = text.optional().describe('Exact viewer name after aliases, case insensitive.')
+const viewer = text.describe('Exact viewer name after aliases, case insensitive.')
+const user = viewer.optional()
 const id = text.describe('Exact Reel title ID returned by search_media.')
 const type = z.enum(['movie', 'show']).optional()
 const years = z.int().min(1).max(50).optional().describe('Calendar years back from now.')
@@ -32,17 +33,83 @@ const title = (x) => pick(x, 'id title year type available external')
 const request = (x) => ({
   ...pick(
     x,
-    'source uid at user status is4k seasons available current previous nextRequestAt sessions watched watchedBeforeNextRequest',
+    'source uid at user status is4k seasons available current previous nextRequestAt sessions watched watchedBeforeNextRequest opportunity',
   ),
   mediaInfo: title(x.mediaInfo),
 })
 const playback = (x) => ({
-  ...pick(x, 'at end user episode source method completed seconds estimated percent titleMatch'),
+  ...pick(
+    x,
+    'at end user episode source method completed seconds estimated percent titleMatch progress playback modes selected peakPercent position duration resumeSeconds returnedAt laterCompleted unfinished',
+  ),
   mediaInfo: title(x.mediaInfo),
   evidence: x.evidence.slice(0, 12),
   evidenceCount: x.evidence.length,
 })
 const definitions = [
+  {
+    name: 'get_season_progress',
+    description:
+      'Count distinct completed episodes by viewer and season against aired, in-library and viewer-visible episodes. Inspect exclusions and coverage before applying a household rule.',
+    input: { id, user: viewer, season: z.int().min(1).max(9999) },
+    run: (read, args) => read.one('season', args),
+  },
+  {
+    name: 'get_availability_history',
+    description:
+      'When was a title or episode visible? Compare server and viewer visibility spans. Added dates are estimates. Use edition and season to match a request.',
+    input: {
+      id,
+      user,
+      season: z.int().positive().optional(),
+      episode: text.optional(),
+      edition: z.enum(['standard', '4k']).optional(),
+      ...dates,
+    },
+    run: (read, args) => read.one('availability', args),
+  },
+  {
+    name: 'get_media_tracks',
+    description:
+      'Inspect reported audio and subtitles by copy or episode. Use language en by default. Primary audio differences, forced-only subtitles and unknown scans are separate.',
+    input: {
+      id: id.optional(),
+      episode: text.optional(),
+      source: text.optional(),
+      type,
+      language: z
+        .string()
+        .regex(/^[a-zA-Z]{2,3}$/)
+        .optional(),
+      filter: z
+        .enum(['present', 'not_listed', 'forced_only', 'unscanned', 'unknown_language', 'default_differs'])
+        .optional(),
+      ...page,
+    },
+    run: (read, args) => read.one('tracks', { limit: 10, ...args }),
+  },
+  {
+    name: 'get_storage_review',
+    description:
+      'Rank current Radarr and Sonarr copies by reported size and title-wide use. Defaults to three years. Quiet excludes requests, plays and played flags in scope. Human review only.',
+    input: {
+      id: id.optional(),
+      source: text.optional(),
+      type,
+      filter: z.literal('quiet').optional(),
+      ...dates,
+      ...page,
+    },
+    run: (read, args) =>
+      read.one('storage', { limit: 10, ...(args.since == null ? { years: 3 } : {}), ...args }),
+  },
+  {
+    name: 'get_playback_summary',
+    description:
+      'Compare direct play, direct stream, transcodes and unknown delivery. Returns progress counts and titles ranked by transcoded sessions. Brief starts do not establish intent.',
+    input: { ...history, source: text.optional() },
+    run: (read, args) => read.one('playback', { limit: 10, ...args }),
+  },
   {
     name: 'search_media',
     description:
@@ -55,7 +122,10 @@ const definitions = [
       ...page,
     },
     run: (read, args) =>
-      read.list('library', args, (x) => ({ ...title(x), ...pick(x, 'plays watched last requests sources') })),
+      read.list('library', args, (x) => ({
+        ...title(x),
+        ...pick(x, 'plays watched last requests sources bytes'),
+      })),
   },
   {
     name: 'get_viewer_summary',
@@ -67,8 +137,23 @@ const definitions = [
   {
     name: 'get_viewer_history',
     description:
-      'List reconciled sessions including partial plays, with source evidence. Filter by viewer, title or both. Use completed for corroborated or reported watches.',
-    input: { ...history, filter: z.literal('completed').optional() },
+      'Review progress and delivery per session. Unfinished means a partial play at least 14 days old with no later play found for that viewer and item. Verify coverage before interpreting this.',
+    input: {
+      ...history,
+      filter: z
+        .enum([
+          'completed',
+          'brief_start',
+          'partial',
+          'unknown',
+          'returned',
+          'unfinished',
+          'direct_play',
+          'direct_stream',
+          'transcode',
+        ])
+        .optional(),
+    },
     run: (read, args) => read.list('history', args, playback),
   },
   {
@@ -112,7 +197,7 @@ const definitions = [
         ...title(x),
         ...pick(
           x,
-          'window review flags shortHistorySources originCountries productionCountries language last sources caveat',
+          'window review flags shortHistorySources originCountries productionCountries language last sources caveat storage availability playbackSummary seasons',
         ),
         recentRequests: x.requests.filter((r) => r.at >= x.window.since && r.at <= x.window.until).length,
         pendingRequests: x.requests.filter((r) => r.current && r.status === 'Pending').length,
@@ -124,13 +209,17 @@ const definitions = [
     name: 'get_source_health',
     description:
       'Check sync health, first and last playback evidence, live checks, and unresolved counts. Evidence dates cannot establish continuous coverage.',
-    input: {},
-    run({ status, now }) {
+    input: { since: dates.since, until: dates.until },
+    run({ status, now, health }, args) {
+      if (health && Object.keys(args).length) status = health(args)
       return {
         ...pick(status, 'running records plays audit'),
         asOf: now,
         sources: status.sources.map((s) => ({
-          ...pick(s, 'id type archived success records firstPlayback lastPlayback'),
+          ...pick(
+            s,
+            'id type archived success full records firstPlayback lastPlayback coverage historyEnabled',
+          ),
           state: s.archived
             ? 'archive'
             : s.error
@@ -172,7 +261,7 @@ export const toolCatalog = definitions.map(({ name, description }) => ({ name, d
 
 // Resolve a fresh read-only snapshot at call time. Never pass the config,
 // connector clients, database or HTTP request to a tool.
-function reader({ data, config, status }) {
+function reader({ data, config, status, health }) {
   const now = Date.now()
   function one(path, args) {
     return query(path, new URLSearchParams(args), data, config, status, now)
@@ -182,7 +271,7 @@ function reader({ data, config, status }) {
     if (format) page.items = page.items.map(format)
     return page
   }
-  return { one, list, status, now }
+  return { one, list, status, now, health }
 }
 const failure = (text) => ({ isError: true, content: [{ type: 'text', text }] })
 export function agentHandler(snapshot) {

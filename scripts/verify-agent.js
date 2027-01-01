@@ -47,7 +47,8 @@ const init = await rpc('initialize', {
   clientInfo: { name: 'reel-check', version: '1' },
 })
 const tools = (await rpc('tools/list', {})).tools
-assert.equal(tools.length, 8)
+assert.equal(tools.length, 13)
+assert.ok(tools.find((t) => t.name === 'get_season_progress').inputSchema.required.includes('user'))
 assert.ok(tools.every((t) => t.annotations.readOnlyHint && !t.annotations.destructiveHint))
 const status = await rest('status')
 assert.equal(status.version, init.serverInfo.version)
@@ -67,6 +68,31 @@ do {
 const count = (k) => viewers.reduce((n, v) => n + v[k], 0)
 const history = await call('get_viewer_history')
 const requests = await call('get_request_history')
+const playback = await call('get_playback_summary')
+assert.equal(playback.sessions, status.plays)
+assert.equal(
+  Object.values(playback.modes).reduce((n, x) => n + x, 0),
+  status.plays,
+)
+const storage = await call('get_storage_review')
+assert.ok(storage.items.every((x, i) => x.bytes > 0 && (!i || storage.items[i - 1].bytes >= x.bytes)))
+const tracks = await call('get_media_tracks', { limit: 2 })
+assert.equal(tracks.total, (await rest('tracks', { limit: 1 })).total)
+if (requests.total) {
+  const r = requests.items[0]
+  const evidence = await call('get_availability_history', { id: r.mediaInfo.id, user: r.user, since: r.at })
+  assert.ok(!JSON.stringify(evidence).includes('"users":'))
+  assert.ok(r.opportunity)
+}
+const tv = (await call('get_request_history', { type: 'show', limit: 25 })).items.find((r) =>
+  r.seasons?.some((s) => s > 0),
+)
+if (tv) {
+  const q = { id: tv.mediaInfo.id, user: tv.user, season: tv.seasons.find((s) => s > 0) }
+  const progress = await call('get_season_progress', q)
+  assert.deepEqual(progress.available, (await rest('season', q)).available)
+  assert.equal(progress.completedEpisodes.length, new Set(progress.completedEpisodes).size)
+}
 assert.equal(history.total, status.plays)
 assert.equal(count('sessions'), history.total)
 assert.equal(count('requests'), requests.total)
@@ -115,6 +141,10 @@ assert.equal(
 console.log('Agent checks passed', {
   version: status.version,
   tools: tools.length,
+  delivery: playback.modes,
+  storageTitles: storage.total,
+  trackCopies: tracks.total,
+  verifiedSeason: !!tv,
   records: status.records,
   plays: count('sessions'),
   completed: count('completed'),
