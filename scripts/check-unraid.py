@@ -36,13 +36,14 @@ for guide in ("README.md", "deploy/README.md"):
     check(template in (root / guide).read_text(), f"Link to Reel's own Docker template in {guide}")
 for tag, value in {
     "Name": "reel", "Repository": "ghcr.io/wranglatang/reel:latest", "Project": repo,
-    "Support": repo + "/issues", "Network": "bridge", "Shell": "sh", "Privileged": "false", "Beta": "true",
+    "Support": repo + "/issues", "Network": "bridge", "Shell": "sh", "Privileged": "false",
     "TemplateURL": template, "License": "MIT",
     "Registry": repo + "/pkgs/container/reel", "ReadMe": repo + "#run-on-unraid",
     "WebUI": "http://[IP]:[PORT:%s]/" % config["port"],
 }.items():
     expect(app, tag, value)
 
+check(app.find("Beta") is None, "Omit <Beta> for the stable Unraid listing")
 check(app.findtext("Overview", "").strip() and not list(app.find("Overview")), "Plain text overview required")
 check(app.findall("Screenshot") and "admin-setup.txt" in app.findtext("Requires", ""),
       "Provide demo screenshots and first-run instructions")

@@ -1,13 +1,13 @@
 # Reel for Unraid Community Applications
 
-**Public beta · 0.4.0.** [Install the published image](../README.md#install-the-published-image) on an x86-64 server. The Community Applications template uses `latest`.
+**Stable · 0.4.0** · [Install the published image](../README.md#install-the-published-image) on an x86-64 server. The Community Applications template uses `latest`.
 
 ## Listing details
 
 | Field | Value |
 | --- | --- |
 | Public GitHub repository | [wranglatang/Reel](https://github.com/wranglatang/Reel) |
-| Community Applications | **Reel’s Repository** · approved 1 January 2027 |
+| Community Applications | [Reel’s Repository](https://ca.unraid.net/apps/reel-17wjhog0j9z8x0) · approved 1 January 2027 |
 | Catalogue template | [Published XML](https://raw.githubusercontent.com/wranglatang/Reel/main/deploy/reel.xml) · [Manual import](../README.md#import-the-template-manually) · [Local copy](reel.xml) |
 | Catalogue profile | [Reel maintainer profile](../ca_profile.xml) |
 | Licence and support | [MIT](../LICENSE) · [GitHub Issues](https://github.com/wranglatang/Reel/issues) |

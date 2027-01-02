@@ -4,7 +4,7 @@
 
 Reel brings Plex and Jellyfin playback history, Seerr requests and your media libraries into one private dashboard on Unraid. Check whether a requester watched a film, compare standard and 4K copies, or find titles with no recent activity. Reel reads your services and never deletes media.
 
-**Public beta · 0.4.0** · [Install on Unraid](#run-on-unraid) · [Try the demo](#try-the-demo) · [Report an issue](https://github.com/wranglatang/Reel/issues)
+**Stable · 0.4.0** · [Install on Unraid](#run-on-unraid) · [Try the demo](#try-the-demo) · [Report an issue](https://github.com/wranglatang/Reel/issues)
 
 The [x86-64 Docker image](https://github.com/wranglatang/Reel/pkgs/container/reel) is public. If Reel is missing from your Apps search, [import the same Unraid template](#import-the-template-manually) or [install the image directly](#install-the-published-image).
 
@@ -33,7 +33,7 @@ Use a private network. **The dashboard is open by default**, including viewer na
 
 ### Community Applications
 
-Once [Reel appears in the catalogue](https://ca.unraid.net/apps?category=all&q=reel), open **Apps** in Unraid, search for **reel** and choose the beta from **Reel’s Repository**. Check that the image is `ghcr.io/wranglatang/reel:latest` before installing.
+Open **Apps** in Unraid, search for **reel** and choose [Reel](https://ca.unraid.net/apps/reel-17wjhog0j9z8x0) from **Reel’s Repository**. Check that the image is `ghcr.io/wranglatang/reel:latest` before installing.
 
 1. Keep **Dashboard and API** on TCP 8796 or choose another free host port. The template publishes the port on the server's interfaces. Limit access to trusted devices.
 2. Keep **Configuration and database** at `/mnt/user/appdata/reel` or choose a private folder writable by UID 99 and GID 100. A fresh install needs an empty directory. Use one container per data folder.
@@ -64,7 +64,7 @@ In **Docker → Add Container**, select **reel** under user templates and follow
 
 ### Install the published image
 
-For a fresh installation on an x86-64 server, open the Unraid terminal and create the appdata folder once. The `0.4.0` tag selects this beta. Use `latest` to follow the image selected by Community Applications.
+For a fresh installation on an x86-64 server, open the Unraid terminal and create the appdata folder once. The `0.4.0` tag pins this release. Use `latest` to follow the image selected by Community Applications.
 
 ```sh
 install -d -m 700 -o 99 -g 100 /mnt/user/appdata/reel

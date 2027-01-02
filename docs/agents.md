@@ -2,7 +2,7 @@
 
 ## Connect an MCP client
 
-Open **Agent API → MCP** in Reel and copy the endpoint. In a trusted client, add a [Streamable HTTP](https://modelcontextprotocol.io/specification/latest/basic/transports/streamable-http) server at that address, ending in `/mcp`. Set an HTTP bearer token from the client’s secret store. Use a private encrypted network or HTTPS and keep the original Host header when proxying. The client needs network access to Reel. Clients that require OAuth or a public callback are outside the private preview.
+Open **Agent API → MCP** in Reel and copy the endpoint. In a trusted client, add a [Streamable HTTP](https://modelcontextprotocol.io/specification/latest/basic/transports/streamable-http) server at that address, ending in `/mcp`. Set an HTTP bearer token from the client’s secret store. Use a private encrypted network or HTTPS and keep the original Host header when proxying. The client needs network access to Reel. Reel does not support clients that require OAuth or a public callback.
 
 Both agent interfaces use `agentToken`. A first-run install generates one in the private configuration file. **Settings → Access** can issue a replacement, displayed once. Rotating or disabling access revokes the previous token for both interfaces. Anyone holding the token can read all viewers' history. Keep it out of chat, URLs, screenshots and source control. Reel never needs an agent’s model provider key.
 

@@ -1,6 +1,6 @@
 # Reel rollout
 
-## 1. Public beta · 0.4.0
+## 1. Stable release · 0.4.0
 
 Run one non-root Docker container with a single appdata mount. Store the configuration, agent token and SQLite database together. Import the complete accessible history from each configured service, then run overlapping updates and daily history checks.
 
@@ -13,7 +13,7 @@ The current implementation separates read-only service connectors, SQLite storag
 - Compare the new Viewers report with individual source histories. Confirm the distinction between known durations, estimated times and sessions with no duration.
 - Verify opt-in Emby recording with an actual server before recommending it for wider community use. Exercise a paused movie, a TV episode and a reconnect. Check completion evidence after a user-state refresh.
 - Use Jellyfin for the Friday newsletter. Leave concurrent stream analytics, geography, notifications and webhooks out of scope. Now Playing continues to show active streams.
-- During the preview, changes are confined to Reel’s own container and appdata. Treat the Unraid host and the other services as production.
+- Confine changes to Reel’s own container and appdata. Treat the Unraid host and the other services as production.
 
 ## 2. Moving to direct playback recording
 
@@ -21,7 +21,7 @@ Reel runs two loops in the same container. The live recorder checks Plex and Jel
 
 1. Run Reel alongside Tautulli. Start with two weeks of normal use and extend the comparison if Plex traffic is sparse. Compare short streams, pauses, resumes, multiple devices, episodes, direct play and transcoding. Test at least one actual Plex and Jellyfin playback on the intended server.
 2. Review **Connections**. The comparison uses up to 14 days since the first successful check, excluding the last five minutes before the most recent successful Tautulli import. Compare Tautulli groups linked to Reel samples, unmatched Reel observations and total duration of matched sessions. A resumed play can have several observations. Check the actual history for both platforms, especially Jellyfin, which has no Tautulli baseline.
-3. Keep Tautulli active until discrepancies are understood. Polling can miss brief plays, and dropped checks and pauses make observed watch time approximate. Device notifications, stream controls and detailed bandwidth history are outside this preview. Identify any Tautulli notifications or other integrations still in use before retiring the service.
+3. Keep Tautulli active until discrepancies are understood. Polling can miss brief plays, and dropped checks and pauses make observed watch time approximate. Device notifications, stream controls and detailed bandwidth history are outside the scope of this release. Identify any Tautulli notifications or other integrations still in use before retiring the service.
 4. When satisfied, run a final **Full import**, verify source counts and make a private backup. In **Settings → Services → Tautulli**, select **History only**. The archive remains available for reconciliation. No Tautulli request is made while archived. Leave credentials in place for a reversible trial or forget the key and re-enter it later. Switching import mode leaves the Tautulli container untouched.
 5. Only after confirming that continued recording is accurate, decide separately whether to stop the Tautulli container. Maintain backups of both histories. If polling misses important sessions, investigate the gaps before retiring Tautulli.
 

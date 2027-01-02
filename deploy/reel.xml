@@ -10,7 +10,6 @@
   <Project>https://github.com/wranglatang/Reel</Project>
   <ReadMe>https://github.com/wranglatang/Reel#run-on-unraid</ReadMe>
   <Overview>See whether a requester watched a film, how far they got through a season and which large titles have had little recent use. Reel combines Plex and Jellyfin playback with Seerr requests, optional Tautulli history and multiple Radarr and Sonarr libraries. Check individual viewing history, subtitle languages, transcoding and gaps in the data. Connect an agent through read-only MCP or REST. Reel never deletes media. Emby support is experimental.</Overview>
-  <Beta>true</Beta>
   <License>MIT</License>
   <Category>MediaApp:Video Tools:Utilities</Category>
   <ExtraSearchTerms>media analytics watch history requests MCP Plex Tautulli Jellyfin Emby Sonarr Radarr Seerr Overseerr Jellyseerr</ExtraSearchTerms>
